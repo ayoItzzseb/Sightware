@@ -68,7 +68,7 @@ def aggregate(points: list[dict]) -> dict:
         if not st:
             continue
         rows.append({
-            "matchId": mid,
+            "matchId": p.get("matchId"),
             "ts": p.get("ts") or st.get("ts"),
             "agent": p.get("agent") or st.get("agent"),
             "map": p.get("map") or st.get("map"),
