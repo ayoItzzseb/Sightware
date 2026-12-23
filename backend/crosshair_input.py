@@ -171,7 +171,7 @@ class GlobalInput:
             # capture on release of a non-modifier key (like the original app)
             released = self._down - now_down
             for name in sorted(released):
-                if name not in VK_MODIFIERS:
+                if name not in VK_MODIFIERS.values():
                     self._down.clear()
                     self._down |= now_down
                     cb = self.on_capture
