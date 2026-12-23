@@ -205,7 +205,8 @@ def record_result(board: dict | None, won: bool | None) -> None:
                 continue
             legacy_result_id = entry.get("lastResultMatchId")
             if legacy_result_id:
-                _remember_id(entry, "resultMatchIds", legacy_result_id)
+                changed = _remember_id(
+                    entry, "resultMatchIds", legacy_result_id) or changed
             if not _remember_id(entry, "resultMatchIds", match_id):
                 continue
             same_team = self_team is not None and player.get("team") == self_team
