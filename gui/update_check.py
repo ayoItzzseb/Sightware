@@ -178,12 +178,21 @@ def perform_update(latest: str | None = None, log=None) -> dict:
                 raise ValueError("Release archive contains too many entries.")
             infos = []
             root_names = set()
+            reserved_names = {"CON", "PRN", "AUX", "NUL",
+                               "CONIN$", "CONOUT$", "CLOCK$",
+                               *(f"COM{i}" for i in range(1, 10)),
+                               *(f"LPT{i}" for i in range(1, 10)),
+                               *(f"COM{i}" for i in ("¹", "²", "³")),
+                               *(f"LPT{i}" for i in ("¹", "²", "³"))}
             for info in all_infos:
                 name = info.filename.replace("\\", "/")
                 parts = PurePosixPath(name).parts
                 if (not parts or name.startswith("/") or
                     any(part in ("", ".", "..") for part in parts) or
-                    ":" in parts[0]):
+                    any(":" in part or part.endswith((".", " "))
+                        or any(ch in part for ch in '<>:"|?*')
+                        or part.split(".", 1)[0].upper() in reserved_names
+                        for part in parts)):
                     raise ValueError("Release archive contains an unsafe file path.")
                 mode = (info.external_attr >> 16) & 0o170000
                 if mode == 0o120000 or (mode and mode not in (0o100000, 0o040000)):
