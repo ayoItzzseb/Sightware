@@ -61,10 +61,10 @@ class AppCore:
 
     def update_settings(self, changes: dict) -> dict:
         merged = settings.update(changes or {})
-        if not merged.get("assistantEnabled"):
-            assistant.stop()
-        elif merged.get("assistantAutoStart"):
+        if merged.get("assistantEnabled") and merged.get("assistantAutoStart"):
             assistant.start()
+        else:
+            assistant.stop()
         return merged
 
     def start_services(self) -> None:
