@@ -366,32 +366,91 @@ def export_pack(dest_path: str) -> dict:
 
 
 def import_pack(src_path: str) -> dict:
-    """Merge a preset-pack zip into the library. Existing files are skipped."""
+    """Safely merge a bounded preset-pack zip. Existing files are skipped."""
+    import tempfile
     import zipfile
+
     result = {"presets": 0, "images": 0, "skipped": 0}
     _ensure_dirs()
-    with zipfile.ZipFile(src_path) as zf:
-        for info in zf.infolist():
-            if info.is_dir():
+    max_entries = 200
+    max_total = 50 * 1024 * 1024
+    max_json = 1 * 1024 * 1024
+    max_png = 10 * 1024 * 1024
+    pending = []
+
+    try:
+        with zipfile.ZipFile(src_path) as zf:
+            infos = [info for info in zf.infolist() if not info.is_dir()]
+            if len(infos) > max_entries:
+                raise ValueError("Preset pack contains too many files.")
+            total = sum(info.file_size for info in infos)
+            if total > max_total:
+                raise ValueError("Preset pack exceeds the 50 MB uncompressed limit.")
+
+            seen = set()
+            for info in infos:
+                name = info.filename.replace("\\", "/")
+                parts = name.split("/")
+                if (name.startswith("/") or any(p in ("", ".", "..") for p in parts)
+                        or len(parts) != 3 or parts[0] != "library"):
+                    continue
+                folder, filename = parts[1], parts[2]
+                ext = os.path.splitext(filename)[1].lower()
+                if folder == "custom" and ext == ".png":
+                    limit, kind = max_png, "image"
+                    dest_dir = _CUSTOM
+                elif folder != "custom" and ext == ".json":
+                    limit, kind = max_json, "preset"
+                    dest_dir = _LIBRARY
+                else:
+                    continue
+                if info.file_size > limit or info.file_size <= 0:
+                    raise ValueError(f"{filename} exceeds the allowed file size.")
+                safe_name = _sanitize(os.path.splitext(filename)[0])
+                if not safe_name:
+                    continue
+                final_name = safe_name + ext
+                key = (kind, final_name.casefold())
+                if key in seen:
+                    raise ValueError("Preset pack contains duplicate filenames.")
+                seen.add(key)
+
+                data = zf.read(info)
+                if kind == "preset":
+                    try:
+                        parsed = json.loads(data.decode("utf-8"))
+                    except (UnicodeDecodeError, ValueError) as exc:
+                        raise ValueError(f"{filename} is not valid UTF-8 JSON.") from exc
+                    if not isinstance(parsed, dict):
+                        raise ValueError(f"{filename} must contain a JSON object.")
+                    # Reject unreasonable nesting/complexity before saving.
+                    if len(data) > max_json:
+                        raise ValueError(f"{filename} is too large.")
+                elif not data.startswith(b"\\x89PNG\\r\\n\\x1a\\n"):
+                    raise ValueError(f"{filename} is not a valid PNG file.")
+                pending.append((dest_dir, final_name, data, kind))
+
+        # Write only after the complete archive has passed validation.
+        for dest_dir, filename, data, kind in pending:
+            dest = os.path.join(dest_dir, filename)
+            if os.path.exists(dest):
+                result["skipped"] += 1
                 continue
-            name = info.filename.replace("\\", "/")
-            if name.startswith("library/custom/") and name.endswith(".png"):
-                dest = os.path.join(_CUSTOM, os.path.basename(name))
-                if os.path.exists(dest):
-                    result["skipped"] += 1
-                    continue
-                with zf.open(info) as fsrc, open(dest, "wb") as fdst:
-                    shutil.copyfileobj(fsrc, fdst)
-                result["images"] += 1
-            elif name.startswith("library/") and name.endswith(".json"):
-                dest = os.path.join(_LIBRARY, os.path.basename(name))
-                if os.path.exists(dest):
-                    result["skipped"] += 1
-                    continue
-                with zf.open(info) as fsrc, open(dest, "wb") as fdst:
-                    shutil.copyfileobj(fsrc, fdst)
-                result["presets"] += 1
-    return result
+            fd, temp_path = tempfile.mkstemp(prefix=".import-", dir=dest_dir)
+            try:
+                with os.fdopen(fd, "wb") as fh:
+                    fh.write(data)
+                    fh.flush()
+                    os.fsync(fh.fileno())
+                os.replace(temp_path, dest)
+            finally:
+                if os.path.exists(temp_path):
+                    os.remove(temp_path)
+            result["images" if kind == "image" else "presets"] += 1
+        return result
+    except (OSError, zipfile.BadZipFile, ValueError) as exc:
+        result["error"] = str(exc)
+        return result
 
 
 # ── per-app crosshair memory ───────────────────────────────────
