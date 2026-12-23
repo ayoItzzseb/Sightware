@@ -612,6 +612,9 @@ class SightwareApp(tk.Tk):
 
     # ── polling ────────────────────────────────────────────────
     def start_poll(self) -> None:
+        if self._poll_thread is not None and self._poll_thread.is_alive():
+            return
+        self._poll_stop.clear()
         self._poll_thread = threading.Thread(
             target=self._poll_loop, name="sightware-poll", daemon=True)
         self._poll_thread.start()
@@ -737,8 +740,9 @@ class SightwareApp(tk.Tk):
 
     # ── thread → UI bridge ─────────────────────────────────────
     def _post_ui(self, fn) -> None:
-        """Thread-safe: queue a callable to run on the UI thread."""
-        self._ui_q.put(fn)
+        """Thread-safe: queue a callable while the UI is still accepting work."""
+        if not self._shutting:
+            self._ui_q.put(fn)
 
     def _drain_ui_queue(self) -> None:
         if self._shutting:
@@ -820,6 +824,9 @@ class SightwareApp(tk.Tk):
         try:
             self._shutting = True
             self._poll_stop.set()
+            poll_thread = self._poll_thread
+            if poll_thread is not None and poll_thread is not threading.current_thread():
+                poll_thread.join(timeout=2.0)
             self._queue_monitor.stop()
             try:
                 self.crosshair_engine.stop()
@@ -946,6 +953,9 @@ class SightwareApp(tk.Tk):
             return
         self._shutting = True
         self._poll_stop.set()
+        poll_thread = self._poll_thread
+        if poll_thread is not None and poll_thread is not threading.current_thread():
+            poll_thread.join(timeout=2.0)
         self._queue_monitor.stop()
         try:
             self.crosshair_engine.stop()
