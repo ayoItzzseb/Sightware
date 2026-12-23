@@ -17,6 +17,7 @@ sys.path.insert(0, str(ROOT / "backend"))
 
 os.environ["VALTIX_QUIET"] = "1"
 os.environ["DATA_SOURCE"] = "demo"
+os.environ["RIOT_API_KEY"] = ""
 
 # Keep smoke-test writes away from the real user profile. The temporary
 # directory is removed automatically when the test process exits.
