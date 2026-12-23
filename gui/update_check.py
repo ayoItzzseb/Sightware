@@ -63,7 +63,7 @@ def check_for_update(repo: str | None = None, timeout: float = 6.0) -> dict:
                 "message": "In-app updates are not available in packaged builds yet. "
                            "Download the latest Sightware release instead."}
     repo_name = repo or _repo()
-    if not re.fullmatch(r"[\\w.\\-]+/[\\w.\\-]+", repo_name):
+    if not re.fullmatch(r"[\w.\-]+/[\w.\-]+", repo_name):
         return {"status": "error", "message": "Invalid update repository name."}
     mine = current_version()
     try:
