@@ -108,7 +108,7 @@ def main() -> int:
         print("   shutdown error:", exc)
     check("tab shutdown restores cleanly", ok)
 
-    app.destroy()
+    app._on_close()
 
     print()
     if FAILURES:
