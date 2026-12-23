@@ -353,8 +353,8 @@ class SettingsDialog(_Dialog):
             entries: list[tuple[zipfile.ZipInfo, PurePosixPath]] = []
             total_declared = 0
 
-            if os.path.getsize(src) > 512 * 1024 * 1024:
-                raise ValueError("Backup archive exceeds the 512 MB size limit.")
+            if os.path.getsize(src) > 600 * 1024 * 1024:
+                raise ValueError("Backup archive exceeds the 600 MB size limit.")
             with zipfile.ZipFile(src) as zf:
                 files = zf.infolist()
                 if len(files) > max_files:
