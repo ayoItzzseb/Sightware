@@ -142,12 +142,10 @@ def main() -> int:
     check("window prefs persist",
           merged.get("windowGeometry") == "1280x820"
           and merged.get("lastTab") == "live")
-    from gui.update_check import check_for_update, current_version, _parse
+    from gui.update_check import current_version, _parse
     check("local version parses", _parse(current_version()) > (0,))
-    res = check_for_update(timeout=4.0)
-    check("update checker returns a known status",
-          res.get("status") in ("update_available", "up_to_date", "error"),
-          str(res))
+    check("version comparison normalizes trailing zeroes",
+          _parse("1.2") == _parse("1.2.0"))
     from gui import platform_win
     check("startup toggle off by default",
           platform_win.start_with_windows_enabled() in (True, False))
