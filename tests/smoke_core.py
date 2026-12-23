@@ -151,6 +151,12 @@ def main() -> int:
     check("local version parses", _parse(current_version()) > (0,))
     check("version comparison normalizes trailing zeroes",
           _parse("1.2") == _parse("1.2.0"))
+
+    from gui.widgets import ImageCache
+    check("art CDN URL accepted",
+          ImageCache._valid_art_url("https://media.valorant-api.com/agents/test/displayicon.png"))
+    check("non-CDN art URL rejected",
+          not ImageCache._valid_art_url("https://example.invalid/image.png"))
     from gui import platform_win
     check("startup toggle off by default",
           platform_win.start_with_windows_enabled() in (True, False))
