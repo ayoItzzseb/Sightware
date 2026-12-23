@@ -18,6 +18,10 @@ import threading
 from ctypes import wintypes
 from pathlib import Path
 
+from sightwarelog import get_logger
+
+_LOG = get_logger("display")
+
 # ── Windows display modes ──────────────────────────────────────
 
 class DEVMODEW(ctypes.Structure):
@@ -542,12 +546,21 @@ def read_profiles() -> dict:
                         _write_profiles_raw(data)
                         return data
             except Exception:
-                pass
+                _LOG.exception("Could not import legacy ChromaDesk display profiles")
             return {}
         try:
             data = json.loads(Path(_PROFILES).read_text(encoding="utf-8"))
-            return data if isinstance(data, dict) else {}
+            if isinstance(data, dict):
+                return data
+            raise ValueError("Display profile store must contain a JSON object.")
+        except FileNotFoundError:
+            return {}
         except Exception:
+            _LOG.exception("Display profile store is unreadable; preserving the original file")
+            try:
+                os.replace(_PROFILES, f"{_PROFILES}.unreadable-{int(__import__('time').time())}")
+            except OSError:
+                _LOG.exception("Could not quarantine unreadable display profiles")
             return {}
 
 
