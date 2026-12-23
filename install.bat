@@ -18,6 +18,14 @@ if errorlevel 1 (
     exit /b 1
 )
 
+python -c "import sys; raise SystemExit(0 if sys.version_info >= (3,12) else 1)" >nul 2>nul
+if errorlevel 1 (
+    echo   [!] Python 3.12 or newer is required.
+    echo       Install a current version from https://www.python.org/downloads/
+    pause
+    exit /b 1
+)
+
 for /f "tokens=2 delims= " %%v in ('python --version 2^>^&1') do set PYVER=%%v
 echo   [1/3] Using Python %PYVER%
 
