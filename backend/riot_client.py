@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import base64
+import ctypes
+import ctypes.wintypes as wt
 import json
 import os
 import threading
@@ -148,16 +150,22 @@ class ClientNotReady(Exception):
 def _pid_exists(pid: int) -> bool:
     if os.name != "nt":
         return True
-    import ctypes
     k32 = ctypes.WinDLL("kernel32", use_last_error=True)
-    h = k32.OpenProcess(0x1000, False, pid)
-    if not h:
+    k32.OpenProcess.argtypes = [wt.DWORD, wt.BOOL, wt.DWORD]
+    k32.OpenProcess.restype = wt.HANDLE
+    k32.GetExitCodeProcess.argtypes = [wt.HANDLE, ctypes.POINTER(wt.DWORD)]
+    k32.GetExitCodeProcess.restype = wt.BOOL
+    k32.CloseHandle.argtypes = [wt.HANDLE]
+    k32.CloseHandle.restype = wt.BOOL
+    handle = k32.OpenProcess(0x1000, False, int(pid))
+    if not handle:
         return ctypes.get_last_error() != 87
     try:
-        code = ctypes.c_ulong()
-        return not k32.GetExitCodeProcess(h, ctypes.byref(code)) or code.value == 259
+        code = wt.DWORD()
+        return (not k32.GetExitCodeProcess(handle, ctypes.byref(code))
+                or code.value == 259)
     finally:
-        k32.CloseHandle(h)
+        k32.CloseHandle(handle)
 
 
 class LocalAuth:
