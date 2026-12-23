@@ -15,6 +15,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "backend"))
 
 os.environ["DATA_SOURCE"] = "demo"
+os.environ["RIOT_API_KEY"] = ""
 os.environ["VALTIX_QUIET"] = "1"
 
 # Keep smoke-test persistence isolated from the user's real profile.
