@@ -281,25 +281,44 @@ class SettingsDialog(_Dialog):
         self.app.run_bg(work, done)
 
     def _backup_data(self) -> None:
-        from tkinter import filedialog
-        import zipfile
+        from tkinter import filedialog, messagebox
         dest = filedialog.asksaveasfilename(
             title="Backup Sightware data", defaultextension=".zip",
             filetypes=[("Data backup", "*.zip")])
         if not dest:
             return
-        data_dir = str(DATA_DIR)
-        count = 0
-        with zipfile.ZipFile(dest, "w", zipfile.ZIP_DEFLATED) as zf:
-            for dirpath, dirnames, filenames in os.walk(data_dir):
-                for fn in filenames:
-                    if fn.endswith(".tmp"):
-                        continue
-                    full = os.path.join(dirpath, fn)
-                    rel = os.path.relpath(full, data_dir)
-                    zf.write(full, "data/" + rel.replace(os.sep, "/"))
-                    count += 1
-        self.app.toast.show(f"Backup saved: {count} files.", kind="ok")
+
+        temp_path = None
+        try:
+            fd, temp_name = tempfile.mkstemp(
+                prefix=".sightware-backup-", suffix=".zip",
+                dir=str(Path(dest).parent))
+            os.close(fd)
+            temp_path = Path(temp_name)
+            count = 0
+            with zipfile.ZipFile(temp_path, "w", zipfile.ZIP_DEFLATED) as zf:
+                for dirpath, dirnames, filenames in os.walk(DATA_DIR):
+                    dirnames[:] = [name for name in dirnames
+                                   if not os.path.islink(os.path.join(dirpath, name))]
+                    for fn in filenames:
+                        full = os.path.abspath(os.path.join(dirpath, fn))
+                        if (fn.endswith(".tmp") or os.path.islink(full)
+                                or full in (os.path.abspath(dest),
+                                            os.path.abspath(temp_path))):
+                            continue
+                        rel = os.path.relpath(full, DATA_DIR)
+                        zf.write(full, "data/" + rel.replace(os.sep, "/"))
+                        count += 1
+            os.replace(temp_path, dest)
+            self.app.toast.show(f"Backup saved: {count} files.", kind="ok")
+        except Exception as e:
+            messagebox.showerror("Backup failed", str(e))
+        finally:
+            if temp_path is not None and temp_path.exists():
+                try:
+                    temp_path.unlink()
+                except OSError:
+                    pass
 
     def _restore_data(self) -> None:
         from tkinter import filedialog, messagebox
