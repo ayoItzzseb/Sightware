@@ -212,8 +212,6 @@ def record_result(board: dict | None, won: bool | None) -> None:
             key = (("winsWith" if won else "lossesWith") if same_team
                    else ("winsAgainst" if won else "lossesAgainst"))
             entry[key] = int(entry.get(key) or 0) + 1
-            result_ids.append(match_id)
-            entry["resultMatchIds"] = result_ids
             entry["lastResultMatchId"] = match_id
             timeline = entry.setdefault("timeline", [])
             timeline.append({"matchId": match_id, "at": int(time.time()),
