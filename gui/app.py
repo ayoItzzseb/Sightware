@@ -747,7 +747,7 @@ class SightwareApp(tk.Tk):
     def _drain_ui_queue(self) -> None:
         if self._shutting:
             return
-        while True:
+        while not self._shutting:
             try:
                 fn = self._ui_q.get_nowait()
             except queue.Empty:
@@ -758,7 +758,11 @@ class SightwareApp(tk.Tk):
                 # stderr is None under pythonw — print_exc would raise
                 # AttributeError here and kill this loop's reschedule
                 LOG.exception("UI callback failed")
-        self.after(80, self._drain_ui_queue)
+        if not self._shutting:
+            try:
+                self.after(80, self._drain_ui_queue)
+            except tk.TclError:
+                pass
 
     # ── updates ────────────────────────────────────────────────
     def _startup_update_check(self) -> None:
