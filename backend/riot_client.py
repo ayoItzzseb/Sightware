@@ -157,8 +157,6 @@ def _pid_exists(pid: int) -> bool:
 
 
 class LocalAuth:
-    pass
-
     def __init__(self, region: str | None = None):
         self.lockfile = self._get_lockfile()
 
@@ -218,7 +216,6 @@ class LocalAuth:
         raise RuntimeError("could not parse region from ShooterGame.log")
 
     def _client_version(self) -> str:
-        pass
         global _CLIENT_VERSION
         if _CLIENT_VERSION:
             return _CLIENT_VERSION
@@ -292,7 +289,6 @@ class LocalAuth:
 
     @staticmethod
     def _json(resp):
-        pass
         try:
             return resp.json()
         except ValueError:
@@ -307,7 +303,6 @@ class LocalAuth:
                                          headers=self.headers(), verify=True, timeout=8))
 
     def pd_get(self, endpoint: str, refresh: bool = False, retries: int = 0) -> dict:
-        pass
         backoff = 3.0
         for attempt in range(retries + 1):
             _riot_throttle(endpoint)
@@ -348,7 +343,6 @@ def chat_presences(auth: LocalAuth) -> list[dict]:
 
 
 def _iso_to_epoch(s: str | None) -> float | None:
-    pass
     try:
         dt = datetime.fromisoformat((s or "").replace("Z", "+00:00"))
         return dt.timestamp() if dt.year >= 2000 else None
@@ -360,7 +354,6 @@ _PARTY_LOGGED = False
 _QUEUE_STARTED: float | None = None
 
 def _self_presence_private(auth: LocalAuth) -> dict | None:
-    pass
     try:
         presences = chat_presences(auth)
     except Exception:
@@ -402,7 +395,6 @@ def own_party_members(auth: LocalAuth) -> list[dict]:
     return _OWN_PARTY["members"]
 
 def party_snapshot(auth: LocalAuth) -> dict:
-    pass
     global _PARTY_LOGGED
     priv = _self_presence_private(auth)
     if not priv:
@@ -478,7 +470,6 @@ class RiotClient:
         self.source_pref = os.getenv("DATA_SOURCE", "auto").strip().lower()
 
     def get_player_overview(self, puuid: str) -> dict:
-        pass
         order = {
             "auto": ["local", "official", "demo"],
             "local": ["local"],
@@ -712,11 +703,9 @@ class RiotClient:
         return 0
 
     def _party_live(self) -> bool:
-        pass
         return self.source_pref != "demo" and LocalAuth.available()
 
     def party_state(self, region: str | None = None) -> dict:
-        pass
         if not self._party_live():
             import sample_match
             return sample_match.demo_queue_state()
