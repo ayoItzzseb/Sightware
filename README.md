@@ -45,14 +45,18 @@ GitHub. The overlay and display tools never access game processes.
 
 1. **Download or clone this repository** to any folder, e.g. `C:\Tools\Sightware`.
 
-2. **Double-click `install.bat`.** It checks your Python version, installs
+2. *(Optional)* Copy `.env.example` to `.env` to set a Riot API key,
+   choose a data source, or adjust rate limiting. The app loads this file at
+   startup; environment variables already set in Windows take precedence.
+
+3. **Double-click `install.bat`.** It checks your Python version, installs
    the pinned packages (`requests`, `python-dotenv`, `tzdata`, `rich`,
    `pillow` — five, that is it), verifies the install, and offers to launch.
 
-3. **Double-click `start.bat`** to run Sightware any time
+4. **Double-click `start.bat`** to run Sightware any time
    (or `python run.py --console` in a terminal for debug logging).
 
-4. *(Optional)* ⚙ **Settings** → *Start with Windows* adds Sightware to your
+5. *(Optional)* ⚙ **Settings** → *Start with Windows* adds Sightware to your
    Startup folder.
 
 > **Prefer a single `.exe`?** Run `build.bat` — it produces
