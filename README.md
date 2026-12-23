@@ -60,11 +60,12 @@ The overlay and display tools never access game processes.
 5. *(Optional)* ⚙ **Settings** → *Start with Windows* adds Sightware to your
    Startup folder.
 
-> **Prefer a single `.exe`?** Run `build.bat` — it produces
-> `dist\Sightware\Sightware.exe` with PyInstaller (no Python needed on the target
-> PC). Note: on PCs with **Smart App Control** enabled, unsigned freshly
-> built executables can be blocked; run from source (steps 2–3), or
-> distribute signed / through the Microsoft Store.
+> **Prefer a packaged Windows app?** Run `build.bat` — it produces the
+> PyInstaller `onedir` distribution in `dist\Sightware\`. The folder contains
+> `Sightware.exe` and its runtime files; distribute the entire folder, not only
+> the executable. Python is not needed on the target PC. Note: on PCs with
+> **Smart App Control** enabled, unsigned freshly built executables can be
+> blocked; run from source (steps 2–4), or distribute a signed build.
 
 ### First run
 
