@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import sys
 import tempfile
 import zipfile
 from pathlib import Path
@@ -72,6 +73,10 @@ def _remote_version(timeout: float = 6.0) -> str | None:
 def check_for_update(repo: str | None = None, timeout: float = 6.0) -> dict:
     """Returns {status, message, latest?}. status:
     update_available | up_to_date | error | no_repo"""
+    if getattr(sys, "frozen", False):
+        return {"status": "unsupported",
+                "message": "In-app updates are not available in packaged builds yet. "
+                           "Download the latest Sightware release instead."}
     mine = current_version()
     try:
         latest = _remote_version(timeout)
@@ -98,11 +103,15 @@ def _preserve(rel_posix: str) -> bool:
 
 
 def perform_update(latest: str | None = None, log=None) -> dict:
-    """Download main-branch ZIP and overlay it onto the app folder.
+    """Download the source update and overlay it onto a source install.
 
     Returns {ok, message}. User data under backend/data/, .valtix/ and
     .env is never touched. Call restart_app() afterwards.
     """
+    if getattr(sys, "frozen", False):
+        return {"ok": False,
+                "message": "In-app updates are not available in packaged builds yet. "
+                           "Download the latest Sightware release instead."}
     import requests
 
     def say(msg):
