@@ -441,7 +441,7 @@ def import_pack(src_path: str) -> dict:
                             if image.format != "PNG" or image.width * image.height > 16_000_000:
                                 raise ValueError(f"{filename} has unsupported image dimensions or format.")
                             image.verify()
-                    except (OSError, ValueError, Image.DecompressionBombError) as exc:
+                    except Exception as exc:
                         raise ValueError(f"{filename} is not a safe, readable PNG image.") from exc
                 pending.append((dest_dir, final_name, data, kind))
 
