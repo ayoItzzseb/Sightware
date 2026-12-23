@@ -367,6 +367,7 @@ def export_pack(dest_path: str) -> dict:
 
 def import_pack(src_path: str) -> dict:
     """Safely merge a bounded preset-pack zip. Existing files are skipped."""
+    import io
     import tempfile
     import zipfile
 
@@ -424,15 +425,24 @@ def import_pack(src_path: str) -> dict:
                 if kind == "preset":
                     try:
                         parsed = json.loads(data.decode("utf-8"))
-                    except (UnicodeDecodeError, ValueError) as exc:
+                    except (UnicodeDecodeError, ValueError, RecursionError) as exc:
                         raise ValueError(f"{filename} is not valid UTF-8 JSON.") from exc
                     if not isinstance(parsed, dict):
                         raise ValueError(f"{filename} must contain a JSON object.")
                     # Reject unreasonable nesting/complexity before saving.
                     if len(data) > max_json:
                         raise ValueError(f"{filename} is too large.")
-                elif not data.startswith(b"\x89PNG\r\n\x1a\n"):
-                    raise ValueError(f"{filename} is not a valid PNG file.")
+                else:
+                    if not data.startswith(b"\x89PNG\r\n\x1a\n"):
+                        raise ValueError(f"{filename} is not a valid PNG file.")
+                    try:
+                        from PIL import Image
+                        with Image.open(io.BytesIO(data)) as image:
+                            if image.format != "PNG" or image.width * image.height > 16_000_000:
+                                raise ValueError(f"{filename} has unsupported image dimensions or format.")
+                            image.verify()
+                    except (OSError, ValueError, Image.DecompressionBombError) as exc:
+                        raise ValueError(f"{filename} is not a safe, readable PNG image.") from exc
                 pending.append((dest_dir, final_name, data, kind))
 
         # Write only after the complete archive has passed validation.
@@ -453,7 +463,7 @@ def import_pack(src_path: str) -> dict:
                     os.remove(temp_path)
             result["images" if kind == "image" else "presets"] += 1
         return result
-    except (OSError, zipfile.BadZipFile, ValueError) as exc:
+    except (OSError, zipfile.BadZipFile, ValueError, RecursionError) as exc:
         result["error"] = str(exc)
         return result
 
