@@ -2,8 +2,12 @@
 from __future__ import annotations
 
 import os
+import shutil
+import stat
+import tempfile
+import zipfile
 from datetime import datetime
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 import tkinter as tk
 from tkinter import ttk
@@ -298,7 +302,6 @@ class SettingsDialog(_Dialog):
 
     def _restore_data(self) -> None:
         from tkinter import filedialog, messagebox
-        import zipfile
         src = filedialog.askopenfilename(
             title="Restore Sightware data backup",
             filetypes=[("Data backup", "*.zip")])
@@ -310,26 +313,128 @@ class SettingsDialog(_Dialog):
                 "crosshair library and display profiles with the backup "
                 "contents. Continue?"):
             return
-        data_dir = str(DATA_DIR)
-        count = 0
+
+        data_root = DATA_DIR.resolve()
+        temp_root = None
+        applied: list[tuple[Path, Path | None]] = []
         try:
+            DATA_DIR.parent.mkdir(parents=True, exist_ok=True)
+            temp_root = Path(tempfile.mkdtemp(
+                prefix=".sightware-restore-", dir=str(DATA_DIR.parent)))
+            stage_root = temp_root / "stage"
+            backup_root = temp_root / "backup"
+            stage_root.mkdir()
+            backup_root.mkdir()
+
+            max_files = 10000
+            max_file_bytes = 100 * 1024 * 1024
+            max_total_bytes = 512 * 1024 * 1024
+            seen: set[str] = set()
+            entries: list[tuple[zipfile.ZipInfo, PurePosixPath]] = []
+            total_declared = 0
+
             with zipfile.ZipFile(src) as zf:
-                for info in zf.infolist():
+                files = zf.infolist()
+                if len(files) > max_files:
+                    raise ValueError("Backup contains too many entries.")
+                for info in files:
+                    mode = (info.external_attr >> 16) & 0o170000
+                    if mode == stat.S_IFLNK or (mode and mode not in
+                            (stat.S_IFREG, stat.S_IFDIR)):
+                        raise ValueError("Backup contains an unsupported file type.")
                     if info.is_dir():
                         continue
+                    if info.flag_bits & 0x1:
+                        raise ValueError("Encrypted backup entries are not supported.")
+
                     name = info.filename.replace("\\", "/")
-                    if not name.startswith("data/") or ".." in name:
-                        continue
-                    rel = name[len("data/"):]
-                    dest = os.path.join(data_dir, rel)
-                    os.makedirs(os.path.dirname(dest), exist_ok=True)
-                    with zf.open(info) as fsrc, open(dest, "wb") as fdst:
-                        fdst.write(fsrc.read())
-                    count += 1
-            self.app.toast.show(f"Restored {count} files — restart Sightware "
-                                "to see everything.", kind="ok")
+                    parts = PurePosixPath(name).parts
+                    if (len(parts) < 2 or parts[0] != "data"
+                            or name.startswith("/")
+                            or any(part in ("", ".", "..") for part in parts)):
+                        raise ValueError("Backup contains an unsafe file path.")
+                    rel_parts = parts[1:]
+                    reserved = {"CON", "PRN", "AUX", "NUL",
+                                *(f"COM{i}" for i in range(1, 10)),
+                                *(f"LPT{i}" for i in range(1, 10))}
+                    for part in rel_parts:
+                        stem = part.split(".", 1)[0].upper()
+                        if (not part or part.endswith((".", " "))
+                                or any(ch in part for ch in '<>:"|?*')
+                                or stem in reserved):
+                            raise ValueError("Backup contains an invalid Windows filename.")
+                    rel = PurePosixPath(*rel_parts)
+                    key = rel.as_posix().casefold()
+                    if key in seen:
+                        raise ValueError("Backup contains duplicate file paths.")
+                    seen.add(key)
+                    if info.file_size < 0 or info.file_size > max_file_bytes:
+                        raise ValueError("A backup file exceeds the 100 MB size limit.")
+                    total_declared += info.file_size
+                    if total_declared > max_total_bytes:
+                        raise ValueError("Backup expands beyond the 512 MB safety limit.")
+                    entries.append((info, rel))
+
+                # Extract to a private staging directory first. No live data is
+                # touched until every entry has passed validation and CRC checks.
+                actual_total = 0
+                for info, rel in entries:
+                    staged = stage_root.joinpath(*rel.parts)
+                    staged.parent.mkdir(parents=True, exist_ok=True)
+                    actual_file = 0
+                    with zf.open(info, "r") as source, staged.open("wb") as target:
+                        while True:
+                            chunk = source.read(1024 * 1024)
+                            if not chunk:
+                                break
+                            actual_file += len(chunk)
+                            actual_total += len(chunk)
+                            if actual_file > max_file_bytes or actual_total > max_total_bytes:
+                                raise ValueError("Backup expands beyond the restore size limits.")
+                            target.write(chunk)
+                    if actual_file != info.file_size:
+                        raise ValueError("Backup entry size did not match its directory record.")
+
+            # Install staged files with per-file backups so a failed restore
+            # can put every already-replaced file back.
+            count = 0
+            for _info, rel in entries:
+                staged = stage_root.joinpath(*rel.parts)
+                dest = DATA_DIR.joinpath(*rel.parts)
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                if not dest.resolve().is_relative_to(data_root):
+                    raise ValueError("A restore path resolves outside the data folder.")
+                if dest.is_symlink():
+                    raise ValueError("Refusing to overwrite a symbolic link in the data folder.")
+
+                saved = None
+                if dest.exists():
+                    saved = backup_root.joinpath(*rel.parts)
+                    saved.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(dest, saved)
+                os.replace(staged, dest)
+                applied.append((dest, saved))
+                count += 1
+
+            self.app.toast.show(
+                f"Restored {count} files — restart Sightware to see everything.",
+                kind="ok")
         except Exception as e:
-            messagebox.showerror("Restore failed", str(e))
+            rollback_errors = []
+            for dest, saved in reversed(applied):
+                try:
+                    if saved is not None and saved.exists():
+                        shutil.copy2(saved, dest)
+                    elif dest.exists():
+                        dest.unlink()
+                except OSError as rollback_error:
+                    rollback_errors.append(str(rollback_error))
+            suffix = (" Rollback incomplete: " + "; ".join(rollback_errors[:3])
+                      if rollback_errors else " Existing files were restored.")
+            messagebox.showerror("Restore failed", f"{e}.{suffix}")
+        finally:
+            if temp_root is not None:
+                shutil.rmtree(temp_root, ignore_errors=True)
 
     def _open_data(self) -> None:
         try:
