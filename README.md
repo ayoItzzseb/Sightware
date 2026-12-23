@@ -24,9 +24,8 @@ Sightware is a ground-up native tkinter rebuild of the old Flask + web dashboard
 
 Your settings, match history, sessions, crosshair presets, and display profiles
 are stored locally. By default, live game data is read from your own Riot client
-session (the same local API the game UI uses). If you configure a Riot API key
-or select official data mode, Sightware can also request account and match data
-from `api.riotgames.com`. Public game metadata and artwork are downloaded from
+session (the same local API the game UI uses). If a Riot API key is configured (including when using official data mode),
+Sightware can also request account and match data from `api.riotgames.com`. Public game metadata and artwork are downloaded from
 `valorant-api.com`; optional update checks and source updates contact GitHub.
 The overlay and display tools never access game processes.
 
