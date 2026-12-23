@@ -737,7 +737,7 @@ class AppCore:
                          "setting"},
                 {"destination": "api.riotgames.com",
                  "what": "official Riot account/match API requests only when an API "
-                         "key is configured or official data mode is selected"},
+                         "key is configured (including official data mode)"},
                 {"destination": "GitHub",
                  "what": "version checks and source-update downloads when requested "
                          "or when automatic update checks are enabled"},
