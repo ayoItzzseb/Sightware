@@ -347,7 +347,7 @@ class SettingsDialog(_Dialog):
             backup_root.mkdir()
 
             max_files = 10000
-            max_file_bytes = 100 * 1024 * 1024
+            max_file_bytes = 250 * 1024 * 1024
             max_total_bytes = 512 * 1024 * 1024
             seen: set[str] = set()
             entries: list[tuple[zipfile.ZipInfo, PurePosixPath]] = []
@@ -391,7 +391,7 @@ class SettingsDialog(_Dialog):
                         raise ValueError("Backup contains duplicate file paths.")
                     seen.add(key)
                     if info.file_size < 0 or info.file_size > max_file_bytes:
-                        raise ValueError("A backup file exceeds the 100 MB size limit.")
+                        raise ValueError("A backup file exceeds the 250 MB size limit.")
                     total_declared += info.file_size
                     if total_declared > max_total_bytes:
                         raise ValueError("Backup expands beyond the 512 MB safety limit.")
