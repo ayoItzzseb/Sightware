@@ -89,9 +89,12 @@ def check_for_update(repo: str | None = None, timeout: float = 6.0) -> dict:
 # ── self-update ────────────────────────────────────────────────
 
 def _preserve(rel_posix: str) -> bool:
-    rel = rel_posix.replace("\\", "/").rstrip("/")
+    # Windows paths are case-insensitive; preserve user data even if an
+    # archive entry changes the casing of a protected directory or file.
+    rel = rel_posix.replace("\\", "/").rstrip("/").casefold()
     for keep in PRESERVE:
-        if rel == keep or rel.startswith(keep + "/"):
+        protected = keep.casefold()
+        if rel == protected or rel.startswith(protected + "/"):
             return True
     return False
 
