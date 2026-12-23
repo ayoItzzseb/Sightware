@@ -151,12 +151,14 @@ settings, or crosshair library.
 ## 🧪 Tests
 
 ```text
-python -I tests\smoke_gui.py         # full app: every tab builds, boards flow
-python -I tests\smoke_crosshair.py   # overlay engine, click-through, editor
-python -I tests\smoke_display.py     # display engine, profiles, revert flow
+python -I tests\smoke_core.py       # offline service/data checks
+python -I tests\smoke_gui.py        # full app: every tab builds, boards flow
+python -I tests\smoke_crosshair.py  # overlay engine, click-through, editor
+python -I tests\smoke_display.py    # display engine, profiles, revert flow
 ```
 
-All three print `ALL CHECKS PASSED` on a healthy install.
+The core test is headless and offline. The other three require a Windows
+desktop session; the crosshair and display checks exercise Windows-specific APIs.
 
 ---
 
