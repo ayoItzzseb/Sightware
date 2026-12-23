@@ -11,8 +11,10 @@ from vconstants import map_name_from_path
 
 _ACTIVE_SINCE: dict = {"state": None, "since": 0.0}
 _LOCK = threading.Lock()
+_LIFECYCLE_LOCK = threading.Lock()
 _THREAD: threading.Thread | None = None
 _STOP = threading.Event()
+_RESTART_PENDING = False
 
 _STATUS: dict = {
     "running": False,
@@ -36,6 +38,15 @@ def status() -> dict:
 def _set(**kw) -> None:
     with _LOCK:
         _STATUS.update(**kw)
+
+
+def _publish(run_id: int, **kw) -> bool:
+    """Publish only while this worker still owns the active run generation."""
+    with _LIFECYCLE_LOCK:
+        if run_id != _RUN_ID or _STOP.is_set():
+            return False
+        _set(**kw)
+        return True
 
 
 def snapshot_for_board() -> dict:
@@ -75,25 +86,29 @@ def reset_auth() -> None:
     _AUTH = None
 
 
-def _observe_once() -> float:
+def _observe_once(run_id: int) -> float:
     if not settings.get("assistantEnabled"):
-        _set(observing=False, state=None, preferred=None, map=None,
-             notice="Assistant is off.")
+        _publish(run_id, observing=False, state=None, preferred=None, map=None,
+                 notice="Assistant is off.")
         return POLL_IDLE_S
-    _set(observing=True)
+    if not _publish(run_id, observing=True):
+        return POLL_IDLE_S
 
     auth = _get_auth()
     if auth is None:
-        _set(state="OFFLINE", map=None, preferred=None,
-             notice="VALORANT isn't running — assistant is idle.")
+        _publish(run_id, state="OFFLINE", map=None, preferred=None,
+                 notice="VALORANT isn't running — assistant is idle.")
         return POLL_IDLE_S
 
     try:
         presences = auth.local_get("/chat/v4/presences").get("presences") or []
     except Exception:
         reset_auth()
-        _set(state="OFFLINE", map=None, preferred=None,
-             notice="VALORANT isn't running — assistant is idle.")
+        _publish(run_id, state="OFFLINE", map=None, preferred=None,
+                 notice="VALORANT isn't running — assistant is idle.")
+        return POLL_IDLE_S
+
+    if _STOP.is_set() or run_id != _RUN_ID:
         return POLL_IDLE_S
 
     state = "OFFLINE"
@@ -126,25 +141,25 @@ def _observe_once() -> float:
                 map_name = map_name_from_path((match or {}).get("MapID", ""))
         except Exception:
             map_name = None
+        if _STOP.is_set() or run_id != _RUN_ID:
+            return POLL_IDLE_S
         pref = preferred_for_map(map_name)
-        rec = None
-        if pref is None:
-            try:
-                import pick_advisor
-                import history
-                rec = pick_advisor.recommend(
-                    history.payload(auth.puuid).get("points") or []
-                ).get("agent")
-            except Exception:
-                rec = None
-        _set(state=state, map=map_name, preferred=pref, rec=rec,
+        try:
+            import pick_advisor
+            import history
+            rec = pick_advisor.recommend(
+                history.payload(auth.puuid).get("points") or []
+            ).get("agent")
+        except Exception:
+            rec = None
+        _publish(run_id, state=state, map=map_name, preferred=pref, rec=rec,
              notice=(f"Agent Select on {map_name or 'Unknown'}. Your pick: "
                      f"{pref or rec or '—'} — lock it in game, or pick an "
                      f"agent and press INSTA-LOCK (if it is enabled)."))
         return POLL_ACTIVE_S
 
-    _set(state=state, map=None, preferred=None,
-         notice="" if state == "INGAME" else "Waiting for agent select…")
+    _publish(run_id, state=state, map=None, preferred=None,
+             notice="" if state == "INGAME" else "Waiting for agent select…")
     return POLL_ACTIVE_S
 
 
@@ -152,24 +167,60 @@ _RUN_ID = 0
 
 
 def _run(run_id: int) -> None:
-    while _RUN_ID == run_id and not _STOP.is_set():
-        delay = _observe_once()
-        _STOP.wait(delay)
+    global _THREAD, _RUN_ID, _RESTART_PENDING
+    try:
+        while _RUN_ID == run_id and not _STOP.is_set():
+            try:
+                delay = _observe_once(run_id)
+            except Exception:
+                _publish(run_id, observing=False, state="OFFLINE",
+                         notice="Assistant encountered an error and will retry.")
+                delay = POLL_IDLE_S
+            _STOP.wait(delay)
+    finally:
+        with _LIFECYCLE_LOCK:
+            if _RUN_ID == run_id:
+                _set(running=False, observing=False)
+            if _THREAD is threading.current_thread():
+                _THREAD = None
+            if _RESTART_PENDING:
+                _RESTART_PENDING = False
+                if settings.get("assistantEnabled"):
+                    _RUN_ID += 1
+                    next_id = _RUN_ID
+                    _STOP.clear()
+                    _set(running=True, observing=False)
+                    _THREAD = threading.Thread(target=_run, args=(next_id,),
+                                               name="sightware-assistant", daemon=True)
+                    _THREAD.start()
 
 
 def start() -> None:
-    global _THREAD, _RUN_ID
-    # a new run id retires any previous thread without waiting for it —
-    # the old code bailed out while the old thread was still draining,
-    # leaving the assistant dead after an off→on settings toggle
-    _RUN_ID += 1
-    _STOP.clear()
-    _THREAD = threading.Thread(target=_run, args=(_RUN_ID,),
-                               name="sightware-assistant", daemon=True)
-    _THREAD.start()
+    global _THREAD, _RUN_ID, _RESTART_PENDING
+    with _LIFECYCLE_LOCK:
+        previous = _THREAD
+        if previous is not None and previous.is_alive() and not _STOP.is_set():
+            return
+        if _THREAD is not None and _THREAD.is_alive():
+            _RESTART_PENDING = True
+            return
+        _RESTART_PENDING = False
+        _RUN_ID += 1
+        run_id = _RUN_ID
+        _STOP.clear()
+        _set(running=True)
+        _THREAD = threading.Thread(target=_run, args=(run_id,),
+                                   name="sightware-assistant", daemon=True)
+        _THREAD.start()
 
 
 def stop() -> None:
-    global _RUN_ID
-    _RUN_ID += 1
-    _STOP.set()
+    global _RUN_ID, _RESTART_PENDING
+    with _LIFECYCLE_LOCK:
+        _RESTART_PENDING = False
+        _RUN_ID += 1
+        _STOP.set()
+        thread = _THREAD
+        _set(running=False, observing=False)
+    if thread is not None and thread is not threading.current_thread():
+        thread.join(timeout=2.0)

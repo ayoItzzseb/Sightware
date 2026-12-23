@@ -17,21 +17,33 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 
-# native crashes (segfaults in extensions, etc.) normally vanish under
-# pythonw — dump them to a file so they can actually be diagnosed
-import faulthandler
-try:
-    _crash_log = open(os.path.join(ROOT, ".sightware", "crash.log"),
-                      "ab")
-    faulthandler.enable(_crash_log)
-except Exception:
-    pass
 if getattr(sys, "frozen", False):
     # PyInstaller build: keep data & logs next to the exe, not in the
     # ephemeral _MEIPASS bundle dir.
     ROOT = Path(sys.executable).resolve().parent
+
+# Load optional per-install overrides before importing any backend modules.
+# Environment variables already supplied by the caller take precedence.
+try:
+    from dotenv import load_dotenv
+    load_dotenv(ROOT / ".env", override=False)
+except ImportError:
+    pass
+
+if getattr(sys, "frozen", False):
     os.environ.setdefault("VALTIX_DATA_DIR", str(ROOT / "data"))
     os.environ.setdefault("SIGHTWARE_LOG_DIR", str(ROOT / "logs"))
+
+# Native crashes normally disappear under pythonw. Create the log directory
+# first, and resolve it after the frozen/source paths have been selected.
+import faulthandler
+try:
+    _log_root = Path(os.environ.get("SIGHTWARE_LOG_DIR", str(ROOT / ".sightware")))
+    _log_root.mkdir(parents=True, exist_ok=True)
+    _crash_log = open(_log_root / "crash.log", "ab")
+    faulthandler.enable(_crash_log)
+except OSError:
+    pass
 BACKEND = ROOT / "backend"
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(BACKEND))
@@ -45,9 +57,16 @@ def _hide_console() -> None:
         return
     try:
         import ctypes
-        hwnd = ctypes.windll.kernel32.GetConsoleWindow()
+        from ctypes import wintypes
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        user32 = ctypes.WinDLL("user32", use_last_error=True)
+        kernel32.GetConsoleWindow.argtypes = []
+        kernel32.GetConsoleWindow.restype = wintypes.HWND
+        user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
+        user32.ShowWindow.restype = wintypes.BOOL
+        hwnd = kernel32.GetConsoleWindow()
         if hwnd:
-            ctypes.windll.user32.ShowWindow(hwnd, 0)
+            user32.ShowWindow(hwnd, 0)
     except Exception:
         pass
 
@@ -58,12 +77,12 @@ def _single_instance() -> None:
     try:
         import ctypes
         from ctypes import wintypes
-        k32 = ctypes.windll.kernel32
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
         k32.CreateMutexW.restype = wintypes.HANDLE
         k32.CreateMutexW.argtypes = (wintypes.LPVOID, wintypes.BOOL,
                                      wintypes.LPCWSTR)
         k32.CreateMutexW(None, False, "SightwareGuiSingleInstanceMutex")
-        if k32.GetLastError() == 183:  # ERROR_ALREADY_EXISTS
+        if ctypes.get_last_error() == 183:  # ERROR_ALREADY_EXISTS
             print("Sightware is already running.", flush=True)
             sys.exit(0)
     except Exception:
@@ -78,7 +97,7 @@ def main() -> None:
             pass
 
     args = sys.argv[1:]
-    if "--demo" in args and "DATA_SOURCE" not in os.environ:
+    if "--demo" in args:
         os.environ["DATA_SOURCE"] = "demo"
     os.environ.setdefault("VALTIX_QUIET", "1")
 

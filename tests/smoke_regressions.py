@@ -1,0 +1,369 @@
+"""Focused regression checks for the stabilization follow-up.
+
+Run with: python -I tests/smoke_regressions.py
+All persistent test data is created under a temporary directory.
+"""
+from __future__ import annotations
+
+import base64
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+BACKEND = ROOT / "backend"
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(BACKEND))
+
+_TEST_DATA = tempfile.TemporaryDirectory(prefix="sightware-regression-")
+os.environ["VALTIX_DATA_DIR"] = _TEST_DATA.name
+os.environ["SIGHTWARE_LOG_DIR"] = str(Path(_TEST_DATA.name) / "logs")
+os.environ["DATA_SOURCE"] = "demo"
+os.environ["RIOT_API_KEY"] = ""
+os.environ["VALTIX_QUIET"] = "1"
+
+
+def check(name: str, condition: bool, detail: str = "") -> None:
+    if not condition:
+        raise AssertionError(f"{name}: {detail or 'failed'}")
+    print(f"[OK] {name}")
+
+
+def check_future_store(module: str, filename: str, version: int) -> None:
+    with tempfile.TemporaryDirectory(prefix="sightware-future-store-") as data_dir:
+        path = Path(data_dir, filename)
+        original = json.dumps({"version": version, "accounts": {"keep": {"sentinel": "preserve"}}}).encode()
+        path.write_bytes(original)
+        code = f"""
+import sys, os
+sys.path.insert(0, {str(ROOT)!r})
+sys.path.insert(0, {str(BACKEND)!r})
+import {module}
+if {module!r} == 'match_meta':
+    {module}.update('test-puuid', 'match-id', {{'note': 'new note'}})
+"""
+        env = os.environ.copy()
+        env["VALTIX_DATA_DIR"] = data_dir
+        env["SIGHTWARE_LOG_DIR"] = str(Path(data_dir, "logs"))
+        subprocess.run([sys.executable, "-I", "-c", code], check=True,
+                       env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        check(f"future {module} schema preserved", path.read_bytes() == original)
+
+
+def check_corrupt_match_meta() -> None:
+    with tempfile.TemporaryDirectory(prefix="sightware-corrupt-meta-") as data_dir:
+        path = Path(data_dir, "match_meta.json")
+        original = b"{not valid json"
+        path.write_bytes(original)
+        code = f"""
+import sys
+sys.path.insert(0, {str(ROOT)!r})
+sys.path.insert(0, {str(BACKEND)!r})
+import match_meta
+match_meta.update('test-puuid', 'match-id', {{'note': 'recovered'}})
+"""
+        env = os.environ.copy()
+        env["VALTIX_DATA_DIR"] = data_dir
+        env["SIGHTWARE_LOG_DIR"] = str(Path(data_dir, "logs"))
+        subprocess.run([sys.executable, "-I", "-c", code], check=True,
+                       env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        quarantined = list(Path(data_dir).glob("match_meta.json.unreadable-*"))
+        check("corrupt match metadata retained for recovery",
+              len(quarantined) == 1 and quarantined[0].read_bytes() == original)
+        check("new match metadata saved after quarantine",
+              json.loads(path.read_text(encoding="utf-8"))["accounts"]["test-puuid"]["match-id"]["note"] == "recovered")
+
+
+def check_symlink_update_target() -> None:
+    import gui.update_check as update_check
+    with tempfile.TemporaryDirectory(prefix="sightware-update-root-") as root_dir, \
+            tempfile.TemporaryDirectory(prefix="sightware-update-outside-") as outside_dir:
+        root = Path(root_dir)
+        outside = Path(outside_dir)
+        (outside / "probe.py").write_text("user file", encoding="utf-8")
+        try:
+            (root / "gui").symlink_to(outside, target_is_directory=True)
+        except (OSError, NotImplementedError):
+            print("[SKIP] symlink update-target regression (symlink creation unavailable)")
+            return
+        old_root = update_check.APP_ROOT
+        update_check.APP_ROOT = root
+        try:
+            try:
+                update_check._safe_update_target(Path("gui/probe.py"))
+            except ValueError:
+                refused = True
+            else:
+                refused = False
+            check("updater refuses symlinked destination ancestors",
+                  refused and (outside / "probe.py").read_text(encoding="utf-8") == "user file")
+        finally:
+            update_check.APP_ROOT = old_root
+
+
+def check_assistant_pending_restart() -> None:
+    import assistant
+    old_get = assistant.settings.get
+    old_auth = assistant._get_auth
+    entered = threading.Event()
+    release = threading.Event()
+    restarted = threading.Event()
+    call_lock = threading.Lock()
+    calls = {"count": 0}
+
+    class Auth:
+        def local_get(self, _path):
+            with call_lock:
+                calls["count"] += 1
+                current = calls["count"]
+            if current == 1:
+                entered.set()
+                release.wait(8)
+            else:
+                restarted.set()
+            return {"presences": []}
+
+    try:
+        assistant.settings.get = lambda key, default=None: True if key == "assistantEnabled" else default
+        assistant._get_auth = lambda: Auth()
+        assistant.stop()
+        assistant.start()
+        check("assistant poll entered before stop", entered.wait(2))
+        assistant.stop()
+        assistant.start()  # must queue a replacement without blocking on the old poll
+        release.set()
+        check("assistant restart request survives a slow retiring worker", restarted.wait(4))
+    finally:
+        release.set()
+        assistant.stop()
+        assistant.settings.get = old_get
+        assistant._get_auth = old_auth
+
+
+def check_display_recovery() -> None:
+    from types import SimpleNamespace
+    from gui.tabs.display_tab import DisplayTab
+    import gui.tabs.display_tab as display_tab
+
+    class Widget:
+        def __init__(self):
+            self.values = {}
+        def configure(self, **kwargs):
+            self.values.update(kwargs)
+        def set(self, value):
+            self.values["value"] = value
+
+    class Display:
+        devices = [{"name": "DISPLAY2", "label": "Monitor 2"}]
+        device = "DISPLAY2"
+        current = (1920, 1080, 60)
+        def __init__(self):
+            self.mode_calls = []
+        def set_mode(self, mode, device_name=None, **_kwargs):
+            self.mode_calls.append((mode, device_name))
+            return 0
+        def refresh(self, device):
+            self.refreshed = device
+
+    display = Display()
+    tab = SimpleNamespace(
+        _pending_mode=(1920, 1080, 60), _pending_device="DISPLAY2",
+        _pending_previous_mode=(1280, 720, 60), _revert_job="timer",
+        keep_btn=Widget(), mode_status=Widget(), display=display,
+        device_cb=Widget(), _fill_modes=lambda: None, _update_chips=lambda: None,
+    )
+    DisplayTab._auto_revert(tab)
+    check("display rollback targets original monitor and mode",
+          display.mode_calls == [((1280, 720, 60), "DISPLAY2")]
+          and display.refreshed == "DISPLAY2")
+
+    failed_display = Display()
+    failed_display.set_mode = lambda mode, test=False, **_kwargs: (
+        0 if test else -1)
+    tab = SimpleNamespace(
+        _selected_profile=lambda: "test", display=failed_display,
+        _dvc=None, _sat=None, _fill_modes=lambda: None, _update_chips=lambda: None,
+        _start_revert_countdown=lambda *_args: (_ for _ in ()).throw(
+            AssertionError("failed mode must not start confirmation countdown")),
+    )
+    original_profiles = display_tab.deng.read_profiles
+    original_showerror = display_tab.messagebox.showerror
+    try:
+        display_tab.deng.read_profiles = lambda: {
+            "test": {"monitor_device": "DISPLAY2", "resolution": [1280, 720, 60]}}
+        display_tab.messagebox.showerror = lambda *_args: None
+        DisplayTab._apply_profile(tab)
+    finally:
+        display_tab.deng.read_profiles = original_profiles
+        display_tab.messagebox.showerror = original_showerror
+    check("failed profile mode does not start revert countdown", True)
+
+
+def main() -> None:
+    check_future_store("history", "rr_history.json", 99)
+    check_future_store("encounter_log", "encounters.json", 99)
+    check_future_store("session_tracker", "sessions.json", 99)
+    check_future_store("match_meta", "match_meta.json", 99)
+    check_corrupt_match_meta()
+    check_symlink_update_target()
+
+    import crosshair_codes
+    for code in ("0;P;c;nan;0t;1;0l;3;0a;1", "0;P;c;inf;0t;1;0l;3;0a;1"):
+        config, _summary = crosshair_codes.decode_with_info(code)
+        check("non-finite crosshair share code handled", isinstance(config, dict))
+
+    import crosshair_render
+    check("negative monitor origins use signed Tk offsets",
+          crosshair_render.geometry_string(1920, 1080, -1920, -1080)
+          == "1920x1080-1920-1080")
+    class Canvas:
+        def __init__(self):
+            self.arcs = []
+            self.rectangles = []
+        def create_arc(self, *args, **kwargs):
+            self.arcs.append((args, kwargs))
+        def create_oval(self, *args, **kwargs):
+            pass
+        def create_rectangle(self, *args, **kwargs):
+            self.rectangles.append((args, kwargs))
+    original_vector = crosshair_render.make_vector_photo
+    try:
+        crosshair_render.make_vector_photo = lambda _cfg: None
+        canvas = Canvas()
+        crosshair_render.draw_crosshair(canvas, 20, 20, {
+            "crosshair": {"style": "arc", "gap": 6, "thickness": 2,
+                          "arcSweep": 180, "tint": "#FFFFFFFF",
+                          "outline": {"thickness": 0}, "dot": {"size": 0}}
+        })
+        check("arc uses real canvas arc fallback", len(canvas.arcs) == 1)
+        check("arc fallback avoids cross-shaped rectangles", not canvas.rectangles)
+    finally:
+        crosshair_render.make_vector_photo = original_vector
+
+    import crosshair_store
+    from PIL import Image
+    with tempfile.TemporaryDirectory(prefix="sightware-png-") as tmp:
+        invalid_png = Path(tmp, "not-really.png")
+        invalid_png.write_bytes(b"not a PNG")
+        valid_png = Path(tmp, "valid.png")
+        Image.new("RGBA", (8, 8), (255, 0, 0, 255)).save(valid_png, "PNG")
+        imported = crosshair_store.import_pngs([str(invalid_png), str(valid_png)])
+        check("only verified PNG files import", imported == 1)
+
+        too_many = Path(tmp, "too-many.zip")
+        with zipfile.ZipFile(too_many, "w") as zf:
+            for index in range(205):
+                zf.writestr(f"library/folder-{index}/", "")
+            zf.writestr("library/valid.json", json.dumps({"crosshair": {"style": "cross"}}))
+        result = crosshair_store.import_pack(str(too_many))
+        check("preset archive directory entries are bounded",
+              bool(result.get("error")) and result["presets"] == 0)
+
+        bad_schema = Path(tmp, "bad-schema.zip")
+        with zipfile.ZipFile(bad_schema, "w") as zf:
+            zf.writestr("library/bad.json", json.dumps({"crosshair": []}))
+        result = crosshair_store.import_pack(str(bad_schema))
+        check("malformed nested preset structure is rejected",
+              bool(result.get("error")) and result["presets"] == 0)
+
+        too_large = Path(tmp, "too-large.zip")
+        with too_large.open("wb") as fh:
+            fh.truncate(20 * 1024 * 1024 + 1)
+        result = crosshair_store.import_pack(str(too_large))
+        check("compressed preset archive size is bounded", bool(result.get("error")))
+
+    import vconstants
+    with tempfile.TemporaryDirectory(prefix="sightware-version-") as bundle_dir:
+        Path(bundle_dir, "VERSION").write_text("9.8.7\n", encoding="utf-8")
+        old_frozen = getattr(vconstants.sys, "frozen", None)
+        old_meipass = getattr(vconstants.sys, "_MEIPASS", None)
+        try:
+            vconstants.sys.frozen = True
+            vconstants.sys._MEIPASS = bundle_dir
+            check("frozen version read from bundle", vconstants._read_version() == "9.8.7")
+        finally:
+            if old_frozen is None:
+                delattr(vconstants.sys, "frozen")
+            else:
+                vconstants.sys.frozen = old_frozen
+            if old_meipass is None:
+                delattr(vconstants.sys, "_MEIPASS")
+            else:
+                vconstants.sys._MEIPASS = old_meipass
+
+    import display_engine
+    from types import SimpleNamespace
+    dvc = object.__new__(display_engine.NvidiaDVC)
+    dvc.device_name = "DISPLAY1"
+    dvc.display_handle = object()
+    dvc.original_levels = {"DISPLAY1": 50}
+    dvc.original_infos = {}
+    dvc.modified = {"DISPLAY1"}
+    dvc.last_applied = {"DISPLAY1": 65}
+    dvc.read = lambda: SimpleNamespace(currentLevel=80)
+    dvc.select_display = lambda device: setattr(dvc, "device_name", device)
+    dvc.set = lambda _level: (_ for _ in ()).throw(AssertionError("must not overwrite external value"))
+    try:
+        dvc.restore()
+        check("external NVIDIA change preserved", False, "restore should report conflict")
+    except OSError as exc:
+        check("external NVIDIA change preserved", "changed externally" in str(exc))
+    check("external NVIDIA change relinquishes ownership", "DISPLAY1" not in dvc.modified)
+
+    import assistant
+    old_get = assistant.settings.get
+    old_auth = assistant._get_auth
+    old_preferred = assistant.preferred_for_map
+    import history
+    import pick_advisor
+    old_history_payload = history.payload
+    old_recommend = pick_advisor.recommend
+    try:
+        private = base64.b64encode(json.dumps({
+            "matchPresenceData": {"sessionLoopState": "PREGAME"}
+        }).encode()).decode()
+        class Auth:
+            puuid = "assistant-test-puuid"
+            def local_get(self, _path):
+                return {"presences": [{"puuid": self.puuid,
+                                       "product": "valorant", "private": private}]}
+            def glz_get(self, path):
+                return {"MatchID": "match"} if path.endswith("/players/" + self.puuid) else {"MapID": "Ascent"}
+        assistant.settings.get = lambda key, default=None: True if key == "assistantEnabled" else default
+        assistant._get_auth = lambda: Auth()
+        assistant.preferred_for_map = lambda _map: "Jett"
+        history.payload = lambda _puuid: {"points": []}
+        pick_advisor.recommend = lambda _points: {"agent": "Sage"}
+        with assistant._LIFECYCLE_LOCK:
+            assistant._RUN_ID += 1
+            run_id = assistant._RUN_ID
+            assistant._STOP.clear()
+        assistant._observe_once(run_id)
+        status = assistant.status()
+        check("assistant retains independent stats recommendation",
+              status.get("preferred") == "Jett" and status.get("rec") == "Sage")
+        assistant.stop()
+        assistant._publish(run_id, observing=True)
+        check("stale assistant worker cannot publish", assistant.status().get("observing") is False)
+    finally:
+        assistant.stop()
+        assistant.settings.get = old_get
+        assistant._get_auth = old_auth
+        assistant.preferred_for_map = old_preferred
+        history.payload = old_history_payload
+        pick_advisor.recommend = old_recommend
+
+    check_assistant_pending_restart()
+    check_display_recovery()
+
+    print("All regression checks passed.")
+
+
+if __name__ == "__main__":
+    main()

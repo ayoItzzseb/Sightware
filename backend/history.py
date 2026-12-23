@@ -11,11 +11,14 @@ import time
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import valapi
+from sightwarelog import get_logger
 from vconstants import map_name_from_path, rank_from_tier
 
 _DATA_DIR = os.environ.get("VALTIX_DATA_DIR") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
 _PATH = os.path.join(_DATA_DIR, "rr_history.json")
 _LOCK = threading.RLock()
+_LOG = get_logger("history")
+_PRESERVE_FUTURE_VERSION = False
 _MAX_POINTS = 2000
 _REFRESH_TTL = 600.0
 _MIN_TOTAL = 20
@@ -54,20 +57,30 @@ def _normalise_store(raw) -> dict:
 
 
 def _load() -> dict:
+    global _PRESERVE_FUTURE_VERSION
     try:
         with open(_PATH, encoding="utf-8") as fh:
-            return _normalise_store(json.load(fh))
+            raw = json.load(fh)
+        version = raw.get("version") if isinstance(raw, dict) else None
+        if isinstance(version, int) and not isinstance(version, bool) and version > 3:
+            _PRESERVE_FUTURE_VERSION = True
+            _LOG.error("Rank history uses unsupported future version %s; preserving original file", version)
+            return _empty_store()
+        return _normalise_store(raw)
     except FileNotFoundError:
         return _empty_store()
     except Exception:
+        _LOG.exception("Rank history could not be read; preserving the unreadable file")
         try:
             os.replace(_PATH, f"{_PATH}.unreadable-{int(time.time())}")
         except OSError:
-            pass
+            _LOG.exception("Could not quarantine the unreadable rank history file")
         return _empty_store()
 
 
 def _save() -> None:
+    if _PRESERVE_FUTURE_VERSION:
+        return
     try:
         os.makedirs(_DATA_DIR, exist_ok=True)
         fd, tmp = tempfile.mkstemp(dir=_DATA_DIR, prefix=".rrhist-", suffix=".tmp")
@@ -84,7 +97,7 @@ def _save() -> None:
                 except OSError:
                     pass
     except Exception:
-        pass
+        _LOG.exception("Failed to persist rank history")
 
 
 _STORE = _load()

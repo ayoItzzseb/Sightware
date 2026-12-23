@@ -7,9 +7,13 @@ import tempfile
 import threading
 import time
 
+from sightwarelog import get_logger
+
 _DATA_DIR = os.environ.get("VALTIX_DATA_DIR") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
 _PATH = os.path.join(_DATA_DIR, "encounters.json")
 _LOCK = threading.RLock()
+_LOG = get_logger("encounters")
+_PRESERVE_FUTURE_VERSION = False
 
 
 def _empty_store() -> dict:
@@ -17,9 +21,15 @@ def _empty_store() -> dict:
 
 
 def _load() -> dict:
+    global _PRESERVE_FUTURE_VERSION
     try:
         with open(_PATH, encoding="utf-8") as fh:
             raw = json.load(fh)
+        version = raw.get("version") if isinstance(raw, dict) else None
+        if isinstance(version, int) and not isinstance(version, bool) and version > 2:
+            _PRESERVE_FUTURE_VERSION = True
+            _LOG.error("Encounter history uses unsupported future version %s; preserving original file", version)
+            return _empty_store()
         if isinstance(raw, dict) and raw.get("version") == 2 and isinstance(raw.get("accounts"), dict):
             return raw
         out = _empty_store()
@@ -29,14 +39,17 @@ def _load() -> dict:
     except FileNotFoundError:
         return _empty_store()
     except Exception:
+        _LOG.exception("Encounter history could not be read; preserving the unreadable file")
         try:
-            os.replace(_PATH, f"{_PATH}.unreadable-{int(time.time())}")
+            os.replace(_PATH, f"{_PATH}.unreadable-{time.time_ns()}")
         except OSError:
-            pass
+            _LOG.exception("Could not quarantine the unreadable encounter history file")
         return _empty_store()
 
 
 def _save() -> None:
+    if _PRESERVE_FUTURE_VERSION:
+        return
     try:
         os.makedirs(_DATA_DIR, exist_ok=True)
         fd, tmp = tempfile.mkstemp(dir=_DATA_DIR, prefix=".encounters-", suffix=".tmp")
@@ -53,7 +66,7 @@ def _save() -> None:
                 except OSError:
                     pass
     except Exception:
-        pass
+        _LOG.exception("Failed to persist encounter history")
 
 
 _STORE = _load()
@@ -63,6 +76,25 @@ _save()
 _LEDGERS = frozenset({"matchIds", "resultMatchIds", "agentMatchIds", "withStatMatchIds",
                       "againstStatMatchIds", "lastMatchId", "lastResultMatchId"})
 _RAW = _LEDGERS | {"withStats", "againstStats", "agentCounts", "agentPortraits", "agentColors"}
+_MAX_LEDGER_IDS = 5000
+
+
+def _remember_id(entry: dict, key: str, match_id: str) -> bool:
+    """Remember a match ID within a bounded deduplication window.
+
+    Aggregate counters remain cumulative; only old IDs used for duplicate
+    detection are discarded after the most recent 5,000 entries.
+    """
+    ids = entry.get(key)
+    if not isinstance(ids, list):
+        ids = []
+        entry[key] = ids
+    if match_id in ids:
+        return False
+    ids.append(match_id)
+    if len(ids) > _MAX_LEDGER_IDS:
+        del ids[:-_MAX_LEDGER_IDS]
+    return True
 
 
 def _riot_id(name: object) -> str | None:
@@ -128,19 +160,15 @@ def record_board(board: dict | None) -> None:
                 "winsWith": 0, "lossesWith": 0, "winsAgainst": 0, "lossesAgainst": 0,
                 "lastSeen": 0, "agents": [],
             })
-            match_ids = entry.setdefault("matchIds", [])
             legacy_match_id = entry.get("lastMatchId")
-            if legacy_match_id and legacy_match_id not in match_ids:
-                match_ids.append(legacy_match_id)
-                changed = True
-            new_match = match_id not in match_ids
+            if legacy_match_id:
+                changed = _remember_id(entry, "matchIds", legacy_match_id) or changed
+            new_match = _remember_id(entry, "matchIds", match_id)
             changed = changed or new_match
             if new_match:
                 same_team = self_team is not None and player.get("team") == self_team
                 key = "withCount" if same_team else "againstCount"
                 entry[key] = int(entry.get(key) or 0) + 1
-                match_ids.append(match_id)
-                entry["matchIds"] = match_ids
                 entry["lastMatchId"] = match_id
             for key in ("name", "rank", "peakRank", "rankTier", "peakTier",
                         "rankIcon", "rankColor", "kd", "winRate", "level"):
@@ -158,7 +186,7 @@ def record_board(board: dict | None) -> None:
                 if new_match:
                     counts = entry.setdefault("agentCounts", {})
                     counts[agent] = int(counts.get(agent) or 0) + 1
-                    entry.setdefault("agentMatchIds", []).append(match_id)
+                    _remember_id(entry, "agentMatchIds", match_id)
                 for field, key in (("agentPortrait", "agentPortraits"), ("agentColor", "agentColors")):
                     value = player.get(field)
                     if value and entry.setdefault(key, {}).get(agent) != value:
@@ -185,18 +213,16 @@ def record_result(board: dict | None, won: bool | None) -> None:
             entry = store.get(player["puuid"])
             if not entry:
                 continue
-            result_ids = entry.setdefault("resultMatchIds", [])
             legacy_result_id = entry.get("lastResultMatchId")
-            if legacy_result_id and legacy_result_id not in result_ids:
-                result_ids.append(legacy_result_id)
-            if match_id in result_ids:
+            if legacy_result_id:
+                changed = _remember_id(
+                    entry, "resultMatchIds", legacy_result_id) or changed
+            if not _remember_id(entry, "resultMatchIds", match_id):
                 continue
             same_team = self_team is not None and player.get("team") == self_team
             key = (("winsWith" if won else "lossesWith") if same_team
                    else ("winsAgainst" if won else "lossesAgainst"))
             entry[key] = int(entry.get(key) or 0) + 1
-            result_ids.append(match_id)
-            entry["resultMatchIds"] = result_ids
             entry["lastResultMatchId"] = match_id
             timeline = entry.setdefault("timeline", [])
             timeline.append({"matchId": match_id, "at": int(time.time()),
@@ -232,22 +258,19 @@ def backfill_career(owner: str | None, matches: list[dict] | None) -> int:
                     "winsWith": 0, "lossesWith": 0, "winsAgainst": 0, "lossesAgainst": 0,
                     "lastSeen": 0, "agents": [],
                 })
-                match_ids = entry.setdefault("matchIds", [])
                 legacy = entry.get("lastMatchId")
-                if legacy and legacy not in match_ids:
-                    match_ids.append(legacy)
-                if match_id not in match_ids:
+                if legacy:
+                    _remember_id(entry, "matchIds", legacy)
+                if _remember_id(entry, "matchIds", match_id):
                     entry[f"{side}Count"] = int(entry.get(f"{side}Count") or 0) + 1
-                    match_ids.append(match_id)
                     changed += 1
-                result_ids = entry.setdefault("resultMatchIds", [])
                 legacy = entry.get("lastResultMatchId")
-                if legacy and legacy not in result_ids:
-                    result_ids.append(legacy)
-                if result in ("Victory", "Defeat") and match_id not in result_ids:
+                if legacy:
+                    _remember_id(entry, "resultMatchIds", legacy)
+                if (result in ("Victory", "Defeat")
+                        and _remember_id(entry, "resultMatchIds", match_id)):
                     key = ("wins" if result == "Victory" else "losses") + side.title()
                     entry[key] = int(entry.get(key) or 0) + 1
-                    result_ids.append(match_id)
                     entry["lastResultMatchId"] = match_id
 
                 if seen_at >= int(entry.get("lastSeen") or 0):
@@ -268,26 +291,23 @@ def backfill_career(owner: str | None, matches: list[dict] | None) -> int:
                 if agent and agent != "Unknown":
                     if agent not in entry.setdefault("agents", []):
                         entry["agents"] = (entry["agents"] + [agent])[-8:]
-                    agent_ids = entry.setdefault("agentMatchIds", [])
-                    if not agent_ids:
-                        agent_ids.extend(entry.get("withStatMatchIds") or [])
-                    if match_id not in agent_ids:
+                    if not entry.get("agentMatchIds"):
+                        entry["agentMatchIds"] = (
+                            entry.get("withStatMatchIds") or [])[-_MAX_LEDGER_IDS:]
+                    if _remember_id(entry, "agentMatchIds", match_id):
                         counts = entry.setdefault("agentCounts", {})
                         counts[agent] = int(counts.get(agent) or 0) + 1
-                        agent_ids.append(match_id)
                     if player.get("agentPortrait"):
                         entry.setdefault("agentPortraits", {})[agent] = player["agentPortrait"]
                     if player.get("agentColor"):
                         entry.setdefault("agentColors", {})[agent] = player["agentColor"]
 
-                stat_ids = entry.setdefault(f"{side}StatMatchIds", [])
-                if match_id not in stat_ids:
+                if _remember_id(entry, f"{side}StatMatchIds", match_id):
                     stats = entry.setdefault(f"{side}Stats", {})
                     stats["games"] = int(stats.get("games") or 0) + 1
                     for key in ("kills", "deaths", "assists", "shotsHit", "headshots"):
                         stats[key] = int(stats.get(key) or 0) + int(player.get(key) or 0)
                     stats["acsTotal"] = float(stats.get("acsTotal") or 0) + float(player.get("acs") or 0)
-                    stat_ids.append(match_id)
                 timeline = entry.setdefault("timeline", [])
                 item = next((item for item in timeline if item.get("matchId") == match_id), None)
                 if item is None:

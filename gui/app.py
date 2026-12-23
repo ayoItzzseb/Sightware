@@ -612,6 +612,9 @@ class SightwareApp(tk.Tk):
 
     # ── polling ────────────────────────────────────────────────
     def start_poll(self) -> None:
+        if self._poll_thread is not None and self._poll_thread.is_alive():
+            return
+        self._poll_stop.clear()
         self._poll_thread = threading.Thread(
             target=self._poll_loop, name="sightware-poll", daemon=True)
         self._poll_thread.start()
@@ -737,13 +740,14 @@ class SightwareApp(tk.Tk):
 
     # ── thread → UI bridge ─────────────────────────────────────
     def _post_ui(self, fn) -> None:
-        """Thread-safe: queue a callable to run on the UI thread."""
-        self._ui_q.put(fn)
+        """Thread-safe: queue a callable while the UI is still accepting work."""
+        if not self._shutting:
+            self._ui_q.put(fn)
 
     def _drain_ui_queue(self) -> None:
         if self._shutting:
             return
-        while True:
+        while not self._shutting:
             try:
                 fn = self._ui_q.get_nowait()
             except queue.Empty:
@@ -754,7 +758,11 @@ class SightwareApp(tk.Tk):
                 # stderr is None under pythonw — print_exc would raise
                 # AttributeError here and kill this loop's reschedule
                 LOG.exception("UI callback failed")
-        self.after(80, self._drain_ui_queue)
+        if not self._shutting:
+            try:
+                self.after(80, self._drain_ui_queue)
+            except tk.TclError:
+                pass
 
     # ── updates ────────────────────────────────────────────────
     def _startup_update_check(self) -> None:
@@ -798,7 +806,14 @@ class SightwareApp(tk.Tk):
                                            lambda: self.toast.show(m))),
             self._on_update_installed,
             on_error=lambda e: self._post_ui(
-                lambda: self.toast.show(f"Update failed: {e}", kind="error")))
+                lambda: self._on_update_error(e)))
+
+    def _on_update_error(self, error) -> None:
+        try:
+            self.update_btn.configure(state="normal")
+        except tk.TclError:
+            pass
+        self.toast.show(f"Update failed: {error}", kind="error")
 
     def _on_update_installed(self, result) -> None:
         if not result.get("ok"):
@@ -813,6 +828,9 @@ class SightwareApp(tk.Tk):
         try:
             self._shutting = True
             self._poll_stop.set()
+            poll_thread = self._poll_thread
+            if poll_thread is not None and poll_thread is not threading.current_thread():
+                poll_thread.join(timeout=2.0)
             self._queue_monitor.stop()
             try:
                 self.crosshair_engine.stop()
@@ -939,6 +957,9 @@ class SightwareApp(tk.Tk):
             return
         self._shutting = True
         self._poll_stop.set()
+        poll_thread = self._poll_thread
+        if poll_thread is not None and poll_thread is not threading.current_thread():
+            poll_thread.join(timeout=2.0)
         self._queue_monitor.stop()
         try:
             self.crosshair_engine.stop()

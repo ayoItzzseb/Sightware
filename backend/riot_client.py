@@ -1,10 +1,13 @@
 from __future__ import annotations
 
 import base64
+import ctypes
+import ctypes.wintypes as wt
 import json
 import os
 import threading
 import time
+import warnings
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
@@ -15,10 +18,10 @@ import sample_data
 from agents import UUID_TO_NAME
 from vconstants import GAMEMODES, map_name_from_path
 
-urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
 _SESSIONS: list["requests.Session"] = []
 _SESSIONS_LOCK = threading.Lock()
+OFFICIAL_OVERVIEW_BUDGET_S = 35.0
 
 def _borrow_session() -> "requests.Session":
     with _SESSIONS_LOCK:
@@ -44,8 +47,12 @@ def pooled_request(method: str, url: str, **kw):
 
 
 def _loopback(port, endpoint: str, headers: dict) -> dict:
-    resp = pooled_request("GET", f"https://127.0.0.1:{port}{endpoint}",
-                          headers=headers, verify=False, timeout=5)
+    # Riot's local client uses a self-signed loopback certificate. Suppress
+    # only this expected warning, not TLS warnings from unrelated requests.
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", urllib3.exceptions.InsecureRequestWarning)
+        resp = pooled_request("GET", f"https://127.0.0.1:{port}{endpoint}",
+                              headers=headers, verify=False, timeout=5)
     try:
         return resp.json()
     except ValueError:
@@ -144,21 +151,25 @@ class ClientNotReady(Exception):
 def _pid_exists(pid: int) -> bool:
     if os.name != "nt":
         return True
-    import ctypes
     k32 = ctypes.WinDLL("kernel32", use_last_error=True)
-    h = k32.OpenProcess(0x1000, False, pid)
-    if not h:
+    k32.OpenProcess.argtypes = [wt.DWORD, wt.BOOL, wt.DWORD]
+    k32.OpenProcess.restype = wt.HANDLE
+    k32.GetExitCodeProcess.argtypes = [wt.HANDLE, ctypes.POINTER(wt.DWORD)]
+    k32.GetExitCodeProcess.restype = wt.BOOL
+    k32.CloseHandle.argtypes = [wt.HANDLE]
+    k32.CloseHandle.restype = wt.BOOL
+    handle = k32.OpenProcess(0x1000, False, int(pid))
+    if not handle:
         return ctypes.get_last_error() != 87
     try:
-        code = ctypes.c_ulong()
-        return not k32.GetExitCodeProcess(h, ctypes.byref(code)) or code.value == 259
+        code = wt.DWORD()
+        return (not k32.GetExitCodeProcess(handle, ctypes.byref(code))
+                or code.value == 259)
     finally:
-        k32.CloseHandle(h)
+        k32.CloseHandle(handle)
 
 
 class LocalAuth:
-    pass
-
     def __init__(self, region: str | None = None):
         self.lockfile = self._get_lockfile()
 
@@ -218,7 +229,6 @@ class LocalAuth:
         raise RuntimeError("could not parse region from ShooterGame.log")
 
     def _client_version(self) -> str:
-        pass
         global _CLIENT_VERSION
         if _CLIENT_VERSION:
             return _CLIENT_VERSION
@@ -292,7 +302,6 @@ class LocalAuth:
 
     @staticmethod
     def _json(resp):
-        pass
         try:
             return resp.json()
         except ValueError:
@@ -307,7 +316,6 @@ class LocalAuth:
                                          headers=self.headers(), verify=True, timeout=8))
 
     def pd_get(self, endpoint: str, refresh: bool = False, retries: int = 0) -> dict:
-        pass
         backoff = 3.0
         for attempt in range(retries + 1):
             _riot_throttle(endpoint)
@@ -348,7 +356,6 @@ def chat_presences(auth: LocalAuth) -> list[dict]:
 
 
 def _iso_to_epoch(s: str | None) -> float | None:
-    pass
     try:
         dt = datetime.fromisoformat((s or "").replace("Z", "+00:00"))
         return dt.timestamp() if dt.year >= 2000 else None
@@ -360,7 +367,6 @@ _PARTY_LOGGED = False
 _QUEUE_STARTED: float | None = None
 
 def _self_presence_private(auth: LocalAuth) -> dict | None:
-    pass
     try:
         presences = chat_presences(auth)
     except Exception:
@@ -402,7 +408,6 @@ def own_party_members(auth: LocalAuth) -> list[dict]:
     return _OWN_PARTY["members"]
 
 def party_snapshot(auth: LocalAuth) -> dict:
-    pass
     global _PARTY_LOGGED
     priv = _self_presence_private(auth)
     if not priv:
@@ -478,7 +483,6 @@ class RiotClient:
         self.source_pref = os.getenv("DATA_SOURCE", "auto").strip().lower()
 
     def get_player_overview(self, puuid: str) -> dict:
-        pass
         order = {
             "auto": ["local", "official", "demo"],
             "local": ["local"],
@@ -536,9 +540,13 @@ class RiotClient:
         return None
 
     def _official_overview(self, puuid: str) -> dict | None:
+        deadline = time.monotonic() + OFFICIAL_OVERVIEW_BUDGET_S
         base = f"https://{self.region}.api.riotgames.com"
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return None
         ml = pooled_request("GET", f"{base}/val/match/v1/matchlists/by-puuid/{puuid}",
-                            headers=self._official_headers(), timeout=10)
+                            headers=self._official_headers(), timeout=min(10, remaining))
         if ml.status_code == 403:
             _log("val-match-v1 not authorized on this key (needs production access)")
             return None
@@ -546,8 +554,12 @@ class RiotClient:
         history = ml.json().get("history", [])[:20]
         matches = []
         for h in history:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                _log("Official match overview stopped at its overall time budget")
+                break
             md = pooled_request("GET", f"{base}/val/match/v1/matches/{h['matchId']}",
-                                headers=self._official_headers(), timeout=10)
+                                headers=self._official_headers(), timeout=min(10, remaining))
             if not md.ok:
                 continue
             norm = self._normalize_match(md.json(), puuid)
@@ -712,11 +724,9 @@ class RiotClient:
         return 0
 
     def _party_live(self) -> bool:
-        pass
         return self.source_pref != "demo" and LocalAuth.available()
 
     def party_state(self, region: str | None = None) -> dict:
-        pass
         if not self._party_live():
             import sample_match
             return sample_match.demo_queue_state()

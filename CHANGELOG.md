@@ -2,17 +2,7 @@
 
 ## v4.2.0 — Rebrand
 
-- Valtix is now **Sightware** — new logo, new name, same everything.
-- GitHub repo renamed; old links redirect automatically.
-
-## v4.2.0 — Rebrand
-
-- Sightware is now **Sightware** — new logo, new name, same everything.
-- GitHub repo renamed; old links redirect automatically.
-
-## v4.2.0 — Rebrand
-
-- Sightware is now **Sightware** — new logo, new name, same everything.
+- Valtix was renamed **Sightware**, with updated branding and the existing desktop feature set.
 - GitHub repo renamed; old links redirect automatically.
 
 ## v4.1.0 — Feature wave

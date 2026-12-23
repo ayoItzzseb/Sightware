@@ -9,7 +9,8 @@ a = Analysis(
     pathex=[".", "backend"],
     binaries=[],
     datas=[("VERSION", "."), ("sightware.ico", "."),
-           ("assets/sightware-brand-256.png", "assets")],
+           ("assets/sightware-brand-256.png", "assets"),
+           ("gui/pro_gallery.json", "gui")],
     hiddenimports=[
         # backend domain modules (flat imports, some inside functions)
         "live_match", "valapi", "sample_match", "sample_data", "history",

@@ -15,8 +15,13 @@ import json
 import os
 import platform
 import threading
+import time
 from ctypes import wintypes
 from pathlib import Path
+
+from sightwarelog import get_logger
+
+_LOG = get_logger("display")
 
 # ── Windows display modes ──────────────────────────────────────
 
@@ -248,6 +253,7 @@ class NvidiaDVC:
         self.original_levels = {}
         self.original_infos = {}
         self.modified = set()
+        self.last_applied = {}
         self.error = None
         if device_name:
             try:
@@ -300,17 +306,32 @@ class NvidiaDVC:
 
     def set(self, level):
         info = self.read()
+        if self.device_name in self.modified:
+            expected = self.last_applied.get(self.device_name)
+            if expected is not None and int(info.currentLevel) != expected:
+                self.modified.discard(self.device_name)
+                self.last_applied.pop(self.device_name, None)
+                raise OSError("Digital Vibrance changed outside Sightware; the external value was preserved.")
         level = int(max(info.minLevel, min(info.maxLevel, int(level))))
         self._status(self.set_dvc(self.display_handle, 0, level), "set Digital Vibrance")
         self.modified.add(self.device_name)
+        self.last_applied[self.device_name] = level
         return level
 
     def restore_current(self):
         original = self.original_levels.get(self.device_name)
         if original is None:
             raise OSError("The original Digital Vibrance level for this display was not captured.")
+        info = self.read()
+        expected = self.last_applied.get(self.device_name)
+        if self.device_name in self.modified and expected is not None \
+                and int(info.currentLevel) != expected:
+            self.modified.discard(self.device_name)
+            self.last_applied.pop(self.device_name, None)
+            raise OSError("Digital Vibrance changed outside Sightware; the external value was preserved.")
         restored = self.set(original)
         self.modified.discard(self.device_name)
+        self.last_applied.pop(self.device_name, None)
         return restored
 
     def restore(self):
@@ -318,8 +339,16 @@ class NvidiaDVC:
         for device_name in list(self.modified):
             try:
                 self.select_display(device_name)
+                info = self.read()
+                expected = self.last_applied.get(device_name)
+                if expected is not None and int(info.currentLevel) != expected:
+                    self.modified.discard(device_name)
+                    self.last_applied.pop(device_name, None)
+                    errors.append(f"{device_name}: Digital Vibrance changed externally; left unchanged")
+                    continue
                 self.set(self.original_levels[device_name])
                 self.modified.discard(device_name)
+                self.last_applied.pop(device_name, None)
             except Exception as exc:
                 errors.append(f"{device_name}: {exc}")
         if errors:
@@ -542,12 +571,21 @@ def read_profiles() -> dict:
                         _write_profiles_raw(data)
                         return data
             except Exception:
-                pass
+                _LOG.exception("Could not import legacy ChromaDesk display profiles")
             return {}
         try:
             data = json.loads(Path(_PROFILES).read_text(encoding="utf-8"))
-            return data if isinstance(data, dict) else {}
+            if isinstance(data, dict):
+                return data
+            raise ValueError("Display profile store must contain a JSON object.")
+        except FileNotFoundError:
+            return {}
         except Exception:
+            _LOG.exception("Display profile store is unreadable; preserving the original file")
+            try:
+                os.replace(_PROFILES, f"{_PROFILES}.unreadable-{int(time.time())}")
+            except OSError:
+                _LOG.exception("Could not quarantine unreadable display profiles")
             return {}
 
 

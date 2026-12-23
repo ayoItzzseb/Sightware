@@ -61,10 +61,10 @@ class AppCore:
 
     def update_settings(self, changes: dict) -> dict:
         merged = settings.update(changes or {})
-        if not merged.get("assistantEnabled"):
-            assistant.stop()
-        elif merged.get("assistantAutoStart"):
+        if merged.get("assistantEnabled") and merged.get("assistantAutoStart"):
             assistant.start()
+        else:
+            assistant.stop()
         return merged
 
     def start_services(self) -> None:
@@ -735,5 +735,11 @@ class AppCore:
                  "what": "public game-art/metadata GETs (agent portraits, rank icons, "
                          "maps); no personal data sent; disable with the 'Game art' "
                          "setting"},
+                {"destination": "api.riotgames.com",
+                 "what": "official Riot account/match API requests only when an API "
+                         "key is configured (including official data mode)"},
+                {"destination": "GitHub",
+                 "what": "version checks and source-update downloads when requested "
+                         "or when automatic update checks are enabled"},
             ],
         }

@@ -7,7 +7,10 @@ async PNG image cache (tk.PhotoImage reads PNG natively — no PIL needed).
 from __future__ import annotations
 
 import hashlib
+import struct
 import threading
+import time
+from urllib.parse import urlsplit
 from collections import OrderedDict
 from pathlib import Path
 
@@ -1049,6 +1052,9 @@ class ImageCache:
     """
 
     MAX_MEM = 350
+    MAX_FAILURES = 512
+    RETRY_BASE_S = 5.0
+    RETRY_MAX_S = 300.0
 
     def __init__(self, root, cache_dir, load_art_fn, post_fn=None):
         self.root = root
@@ -1059,14 +1065,29 @@ class ImageCache:
         self._mem: OrderedDict[str, tk.PhotoImage] = OrderedDict()
         self._inflight: set[str] = set()
         self._subscribers: dict[str, list] = {}
+        self._failures: OrderedDict[str, tuple[int, float]] = OrderedDict()
         self._lock = threading.Lock()
         try:
             self.cache_dir.mkdir(parents=True, exist_ok=True)
         except OSError:
             pass
 
+    @staticmethod
+    def _valid_art_url(url: str) -> bool:
+        if not isinstance(url, str) or len(url) > 2048:
+            return False
+        try:
+            parsed = urlsplit(url)
+            return (parsed.scheme == "https"
+                    and parsed.hostname == "media.valorant-api.com"
+                    and parsed.username is None and parsed.password is None
+                    and parsed.port in (None, 443)
+                    and not parsed.fragment)
+        except ValueError:
+            return False
+
     def get(self, url: str | None, *, target: int = 0) -> tk.PhotoImage | None:
-        if not url or not self.load_art_enabled():
+        if not self._valid_art_url(url) or not self.load_art_enabled():
             return None
         key = f"{url}@{target}"
         with self._lock:
@@ -1074,6 +1095,12 @@ class ImageCache:
             if hit:
                 self._mem.move_to_end(key)
                 return hit
+            failure = self._failures.get(url)
+            if url in self._inflight:
+                return None
+            if failure and time.monotonic() < failure[1]:
+                self._failures.move_to_end(url)
+                return None
         # try disk cache on the UI thread (fast, local file)
         path = self.cache_dir / (hashlib.sha256(url.encode()).hexdigest()[:24] + ".png")
         if path.is_file():
@@ -1098,7 +1125,7 @@ class ImageCache:
         return None
 
     def when_ready(self, url: str | None, callback) -> None:
-        if not url:
+        if not self._valid_art_url(url):
             return
         with self._lock:
             subs = self._subscribers.setdefault(url, [])
@@ -1114,6 +1141,17 @@ class ImageCache:
 
     @staticmethod
     def _load_scaled(path: Path, target: int) -> tk.PhotoImage | None:
+        if path.stat().st_size > 10 * 1024 * 1024:
+            raise ValueError("cached art image exceeds the 10 MB limit")
+        with path.open("rb") as fh:
+            header = fh.read(24)
+        if (len(header) < 24 or not header.startswith(b"\x89PNG\r\n\x1a\n")
+                or header[12:16] != b"IHDR"):
+            raise ValueError("cached art image has an invalid PNG header")
+        width, height = struct.unpack(">II", header[16:24])
+        if (not width or not height or width > 4096 or height > 4096
+                or width * height > 16_000_000):
+            raise ValueError("cached art image dimensions exceed the safety limit")
         photo = tk.PhotoImage(file=str(path))
         if target and photo.width() > target * 1.6:
             factor = max(1, round(photo.width() / target))
@@ -1123,17 +1161,43 @@ class ImageCache:
     def _download(self, url: str, path: Path) -> None:
         try:
             import requests
-            resp = requests.get(url, timeout=8,
-                                headers={"User-Agent": "sightware-gui/3.0"})
-            resp.raise_for_status()
-            if not resp.content.startswith(b"\x89PNG"):
-                raise ValueError("not a PNG")
+            chunks = []
+            total = 0
+            with requests.get(
+                    url, timeout=(3, 8), stream=True, allow_redirects=False,
+                    headers={"User-Agent": "sightware-gui/3.0"}) as resp:
+                resp.raise_for_status()
+                length = resp.headers.get("Content-Length")
+                if length and int(length) > 10 * 1024 * 1024:
+                    raise ValueError("art image exceeds the 10 MB limit")
+                for chunk in resp.iter_content(64 * 1024):
+                    if not chunk:
+                        continue
+                    total += len(chunk)
+                    if total > 10 * 1024 * 1024:
+                        raise ValueError("art image exceeds the 10 MB limit")
+                    chunks.append(chunk)
+            content = b"".join(chunks)
+            if (len(content) < 24 or not content.startswith(b"\x89PNG\r\n\x1a\n")
+                    or content[12:16] != b"IHDR"):
+                raise ValueError("response is not a valid PNG header")
+            width, height = struct.unpack(">II", content[16:24])
+            if (not width or not height or width > 4096 or height > 4096
+                    or width * height > 16_000_000):
+                raise ValueError("art image dimensions exceed the safety limit")
             tmp = path.with_suffix(".tmp")
-            tmp.write_bytes(resp.content)
+            tmp.write_bytes(content)
             tmp.replace(path)
         except Exception:
             with self._lock:
                 self._inflight.discard(url)
+                attempts = self._failures.get(url, (0, 0.0))[0] + 1
+                delay = min(self.RETRY_MAX_S,
+                            self.RETRY_BASE_S * (2 ** min(attempts - 1, 10)))
+                self._failures[url] = (attempts, time.monotonic() + delay)
+                self._failures.move_to_end(url)
+                while len(self._failures) > self.MAX_FAILURES:
+                    self._failures.popitem(last=False)
                 # drop queued callbacks: the next refresh re-registers, and
                 # keeping them grew the list unboundedly for URLs that
                 # never resolve
@@ -1141,6 +1205,7 @@ class ImageCache:
             return
         with self._lock:
             self._inflight.discard(url)
+            self._failures.pop(url, None)
             subs = self._subscribers.pop(url, [])
         self._post(lambda: self._notify(url, path, subs))
 

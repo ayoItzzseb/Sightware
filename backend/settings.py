@@ -2,7 +2,11 @@ from __future__ import annotations
 
 import json
 import os
+import tempfile
 import threading
+import time
+
+from sightwarelog import get_logger
 
 from agents import resolve_agent
 from vconstants import MAPS
@@ -10,6 +14,7 @@ from vconstants import MAPS
 _DATA_DIR = os.environ.get("VALTIX_DATA_DIR") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
 _PATH = os.path.join(_DATA_DIR, "settings.json")
 _LOCK = threading.RLock()
+_LOG = get_logger("settings")
 
 REGIONS = ["na", "eu", "ap", "kr", "latam", "br"]
 
@@ -89,7 +94,21 @@ def _load_raw() -> dict:
             with open(_PATH, encoding="utf-8") as fh:
                 raw = json.load(fh)
             raw = raw if isinstance(raw, dict) else {}
+        except json.JSONDecodeError:
+            # Preserve malformed user settings for recovery instead of silently
+            # leaving the damaged file in place until the next save.
+            quarantine = f"{_PATH}.unreadable-{time.time_ns()}"
+            try:
+                os.replace(_PATH, quarantine)
+                _LOG.error("Invalid settings JSON was preserved at %s", quarantine)
+            except OSError:
+                _LOG.exception("Could not quarantine invalid settings file")
+            raw = {}
+        except OSError:
+            _LOG.exception("Could not read settings file: %s", _PATH)
+            raw = {}
         except Exception:
+            _LOG.exception("Unexpected settings load failure")
             raw = {}
         _CACHE["mtime"] = mtime
         _CACHE["raw"] = raw
@@ -134,16 +153,32 @@ def get(key: str):
 
 
 def update(incoming: dict) -> dict:
-    clean = {k: v for k, v in (incoming or {}).items() if k in DEFAULTS}
+    incoming = incoming if isinstance(incoming, dict) else {}
+    clean = {k: v for k, v in incoming.items() if k in DEFAULTS}
     with _LOCK:
         merged = all_settings()
         for key, value in clean.items():
             merged[key] = _coerce(key, value)
         os.makedirs(_DATA_DIR, exist_ok=True)
-        tmp = f"{_PATH}.tmp"
-        with open(tmp, "w", encoding="utf-8") as fh:
-            json.dump(merged, fh, indent=2)
-        os.replace(tmp, _PATH)
+        fd, tmp = tempfile.mkstemp(
+            dir=_DATA_DIR, prefix=".settings-", suffix=".tmp")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                json.dump(merged, fh, indent=2)
+                fh.flush()
+                os.fsync(fh.fileno())
+            os.replace(tmp, _PATH)
+        finally:
+            if os.path.exists(tmp):
+                try:
+                    os.remove(tmp)
+                except OSError:
+                    _LOG.exception("Could not remove temporary settings file")
+        try:
+            _CACHE["mtime"] = os.path.getmtime(_PATH)
+            _CACHE["raw"] = dict(merged)
+        except OSError:
+            _CACHE["mtime"] = None
         return merged
 
 
