@@ -124,8 +124,19 @@ def perform_update(latest: str | None = None, log=None) -> dict:
     backup = work / "backup"
     replaced: list[tuple[Path, Path | None]] = []
     try:
-        say(f"Downloading release {tag}…")
-        url = f"https://codeload.github.com/{repo}/zip/refs/tags/{tag}"
+        say(f"Resolving published release {latest}…")
+        release_resp = requests.get(
+            f"https://api.github.com/repos/{repo}/releases/latest",
+            timeout=15, headers={"Accept": "application/vnd.github+json"})
+        release_resp.raise_for_status()
+        release = release_resp.json() or {}
+        release_tag = str(release.get("tag_name") or "")
+        if _parse(release_tag.lstrip("vV")) != _parse(latest):
+            raise ValueError("The published release changed since the update check. Check again.")
+        url = release.get("zipball_url")
+        if not isinstance(url, str) or not url.startswith("https://api.github.com/"):
+            raise ValueError("GitHub did not provide a trusted release archive URL.")
+        say(f"Downloading release {release_tag}…")
         with requests.get(url, timeout=60, stream=True) as resp:
             resp.raise_for_status()
             total = 0
