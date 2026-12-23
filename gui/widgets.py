@@ -1134,7 +1134,7 @@ class ImageCache:
             raise ValueError("cached art image exceeds the 10 MB limit")
         with path.open("rb") as fh:
             header = fh.read(24)
-        if (len(header) < 24 or not header.startswith(b"\\x89PNG\\r\\n\\x1a\\n")
+        if (len(header) < 24 or not header.startswith(b"\x89PNG\r\n\x1a\n")
                 or header[12:16] != b"IHDR"):
             raise ValueError("cached art image has an invalid PNG header")
         width, height = struct.unpack(">II", header[16:24])
