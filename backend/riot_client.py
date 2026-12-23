@@ -5,6 +5,7 @@ import json
 import os
 import threading
 import time
+import warnings
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
@@ -15,7 +16,6 @@ import sample_data
 from agents import UUID_TO_NAME
 from vconstants import GAMEMODES, map_name_from_path
 
-urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
 _SESSIONS: list["requests.Session"] = []
 _SESSIONS_LOCK = threading.Lock()
@@ -44,8 +44,12 @@ def pooled_request(method: str, url: str, **kw):
 
 
 def _loopback(port, endpoint: str, headers: dict) -> dict:
-    resp = pooled_request("GET", f"https://127.0.0.1:{port}{endpoint}",
-                          headers=headers, verify=False, timeout=5)
+    # Riot's local client uses a self-signed loopback certificate. Suppress
+    # only this expected warning, not TLS warnings from unrelated requests.
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", urllib3.exceptions.InsecureRequestWarning)
+        resp = pooled_request("GET", f"https://127.0.0.1:{port}{endpoint}",
+                              headers=headers, verify=False, timeout=5)
     try:
         return resp.json()
     except ValueError:
