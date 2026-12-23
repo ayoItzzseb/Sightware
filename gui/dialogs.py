@@ -33,8 +33,9 @@ SETTING_DEFS = [
      "t": "Agent-select assistant",
      "d": "Shows your preferred pick and a recommendation while agent select "
           "is open. Read-only — it never selects anything."},
-    {"key": "assistantAutoStart", "t": "Start automatically with VALORANT",
-     "d": "The assistant runs whenever Sightware is running and VALORANT is open."},
+    {"key": "assistantAutoStart", "t": "Run assistant automatically",
+     "d": "Starts the read-only agent-select assistant when Sightware launches; "
+          "it idles while VALORANT is closed."},
     {"key": "rememberAgent", "t": "Remember my preferred agent",
      "d": "Persists the agent you last locked as your default pick."},
     {"key": "lowImpactInGame", "t": "Game Mode (reduce background work in game)",
@@ -51,10 +52,10 @@ SETTING_DEFS = [
      "d": "Agent portraits and rank icons load from the public community CDN "
           "(GET only, no personal data). Turn off for zero third-party "
           "requests."},
-    {"key": "autoUpdates", "t": "Automatic updates",
-     "d": "Off by default. When on, UPDATE.bat may query the release source "
-          "you configured (UPDATE_REPO). Sightware never downloads or replaces "
-          "code on its own."},
+    {"key": "autoUpdates", "t": "Automatic update checks",
+     "d": "Off by default. When enabled, Sightware checks GitHub on launch and "
+          "shows an Update button if a newer version is available. It never "
+          "downloads or replaces code without your confirmation."},
     {"grp": "App & alerts", "key": "soundAlerts", "t": "Alert sounds",
      "d": "Play a sound when a queue pops, a match is found or a match "
           "ends (the toast always shows either way)."},
