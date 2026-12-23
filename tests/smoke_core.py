@@ -157,6 +157,16 @@ def main() -> int:
           ImageCache._valid_art_url("https://media.valorant-api.com/agents/test/displayicon.png"))
     check("non-CDN art URL rejected",
           not ImageCache._valid_art_url("https://example.invalid/image.png"))
+
+    from encounter_log import _MAX_LEDGER_IDS, _remember_id
+    ledger = {}
+    for index in range(_MAX_LEDGER_IDS + 2):
+        _remember_id(ledger, "matchIds", f"match-{index}")
+    check("encounter ID ledger remains bounded",
+          len(ledger["matchIds"]) == _MAX_LEDGER_IDS
+          and ledger["matchIds"][0] == "match-2")
+    check("encounter ID deduplication remains active",
+          not _remember_id(ledger, "matchIds", "match-2"))
     from gui import platform_win
     check("startup toggle off by default",
           platform_win.start_with_windows_enabled() in (True, False))
