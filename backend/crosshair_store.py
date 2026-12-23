@@ -392,14 +392,19 @@ def import_pack(src_path: str) -> dict:
                 name = info.filename.replace("\\", "/")
                 parts = name.split("/")
                 if (name.startswith("/") or any(p in ("", ".", "..") for p in parts)
-                        or len(parts) != 3 or parts[0] != "library"):
+                        or parts[0] != "library"):
                     continue
-                folder, filename = parts[1], parts[2]
+                if len(parts) == 2:
+                    folder, filename = "", parts[1]
+                elif len(parts) == 3 and parts[1] == "custom":
+                    folder, filename = "custom", parts[2]
+                else:
+                    continue
                 ext = os.path.splitext(filename)[1].lower()
                 if folder == "custom" and ext == ".png":
                     limit, kind = max_png, "image"
                     dest_dir = _CUSTOM
-                elif folder != "custom" and ext == ".json":
+                elif not folder and ext == ".json":
                     limit, kind = max_json, "preset"
                     dest_dir = _LIBRARY
                 else:
