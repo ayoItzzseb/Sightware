@@ -181,6 +181,7 @@ def perform_update(latest: str | None = None, log=None) -> dict:
                 raise ValueError("Release archive contains too many entries.")
             infos = []
             root_names = set()
+            seen_paths = set()
             reserved_names = {"CON", "PRN", "AUX", "NUL",
                                "CONIN$", "CONOUT$", "CLOCK$",
                                *(f"COM{i}" for i in range(1, 10)),
@@ -197,6 +198,10 @@ def perform_update(latest: str | None = None, log=None) -> dict:
                         or part.split(".", 1)[0].upper() in reserved_names
                         for part in parts)):
                     raise ValueError("Release archive contains an unsafe file path.")
+                path_key = "/".join(parts).casefold()
+                if path_key in seen_paths:
+                    raise ValueError("Release archive contains duplicate Windows paths.")
+                seen_paths.add(path_key)
                 mode = (info.external_attr >> 16) & 0o170000
                 if mode == 0o120000 or (mode and mode not in (0o100000, 0o040000)):
                     raise ValueError("Release archive contains an unsupported file type.")
