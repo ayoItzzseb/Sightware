@@ -2,6 +2,7 @@ from __future__ import annotations
 
 
 import json
+import logging
 import os
 import tempfile
 import threading
@@ -10,6 +11,7 @@ import time
 _DATA_DIR = os.environ.get("VALTIX_DATA_DIR") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
 _PATH = os.path.join(_DATA_DIR, "encounters.json")
 _LOCK = threading.RLock()
+_LOG = logging.getLogger(__name__)
 
 
 def _empty_store() -> dict:
@@ -29,10 +31,11 @@ def _load() -> dict:
     except FileNotFoundError:
         return _empty_store()
     except Exception:
+        _LOG.exception("Encounter history could not be read; preserving the unreadable file")
         try:
             os.replace(_PATH, f"{_PATH}.unreadable-{int(time.time())}")
         except OSError:
-            pass
+            _LOG.exception("Could not quarantine the unreadable encounter history file")
         return _empty_store()
 
 
@@ -53,7 +56,7 @@ def _save() -> None:
                 except OSError:
                     pass
     except Exception:
-        pass
+        _LOG.exception("Failed to persist encounter history")
 
 
 _STORE = _load()
