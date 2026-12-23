@@ -24,6 +24,11 @@ PIXEL_SIZE = 32  # pixel-art grid the editor draws on
 SS = 6           # supersampling factor for antialiased vector crosshairs
 
 
+def geometry_string(width: int, height: int, x: int, y: int) -> str:
+    """Return Tk geometry with signed offsets for left/top-origin monitors."""
+    return f"{int(width)}x{int(height)}{int(x):+d}{int(y):+d}"
+
+
 def _hex8(color: str, fallback: str = "#FFFFFFFF") -> str:
     """Normalize any tint the editor stored into #RRGGBBAA."""
     c = str(color or "").strip()
@@ -139,7 +144,7 @@ def draw_crosshair(cv: tk.Canvas, cx: float, cy: float, cfg: dict,
             cv.create_image(cx, cy, image=photo)
         return
 
-    if style in ("cross", "circle"):
+    if style in ("cross", "circle", "arc"):
         photo = make_vector_photo(cfg)
         if photo is not None:
             if image_holder is not None:
@@ -323,22 +328,35 @@ def _draw_crosshair_canvas(cv: tk.Canvas, cx: float, cy: float, cfg: dict) -> No
     o_t = max(float(outline.get("thickness", 0) or 0), 0)
     o_c = _paint(outline.get("tint", "#000000FF"))
 
-    if style == "circle":
+    if style in ("circle", "arc"):
         radius = gap + thickness / 2
+        arc_extent = max(min(float(c.get("arcSweep", 270) or 270), 360), 20)
         if o_t > 0:
             ow = thickness + o_t
             oopts = {"outline": o_c.get("fill", "")}
             if o_c.get("stipple"):
                 oopts["stipple"] = o_c["stipple"]
-            cv.create_oval(cx - radius - ow / 2, cy - radius - ow / 2,
-                           cx + radius + ow / 2, cy + radius + ow / 2,
-                           width=max(int(round(ow)), 1), **oopts)
+            if style == "arc":
+                cv.create_arc(cx - radius - ow / 2, cy - radius - ow / 2,
+                              cx + radius + ow / 2, cy + radius + ow / 2,
+                              start=90 - arc_extent / 2, extent=arc_extent,
+                              style=tk.ARC, width=max(int(round(ow)), 1), **oopts)
+            else:
+                cv.create_oval(cx - radius - ow / 2, cy - radius - ow / 2,
+                               cx + radius + ow / 2, cy + radius + ow / 2,
+                               width=max(int(round(ow)), 1), **oopts)
         topts = {"outline": tint.get("fill", "")}
         if tint.get("stipple"):
             topts["stipple"] = tint["stipple"]
-        cv.create_oval(cx - radius - thickness / 2, cy - radius - thickness / 2,
-                       cx + radius + thickness / 2, cy + radius + thickness / 2,
-                       width=max(int(round(thickness)), 1), **topts)
+        if style == "arc":
+            cv.create_arc(cx - radius - thickness / 2, cy - radius - thickness / 2,
+                          cx + radius + thickness / 2, cy + radius + thickness / 2,
+                          start=90 - arc_extent / 2, extent=arc_extent,
+                          style=tk.ARC, width=max(int(round(thickness)), 1), **topts)
+        else:
+            cv.create_oval(cx - radius - thickness / 2, cy - radius - thickness / 2,
+                           cx + radius + thickness / 2, cy + radius + thickness / 2,
+                           width=max(int(round(thickness)), 1), **topts)
         _canvas_dot(cv, cx, cy, c.get("dot", {}) or {})
         return
 

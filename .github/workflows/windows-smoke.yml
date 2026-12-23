@@ -41,6 +41,9 @@ jobs:
       - name: Run headless core smoke checks
         run: python -I tests/smoke_core.py
 
+      - name: Run stabilization regression checks
+        run: python -I tests/smoke_regressions.py
+
       - name: Install PyInstaller
         run: python -m pip install pyinstaller
 
@@ -52,4 +55,16 @@ jobs:
         run: |
           if (!(Test-Path "dist/Sightware/Sightware.exe")) {
             throw "PyInstaller did not produce dist/Sightware/Sightware.exe"
+          }
+          $bundle = "dist/Sightware/_internal"
+          $gallery = Join-Path $bundle "gui/pro_gallery.json"
+          if (!(Test-Path $gallery)) {
+            throw "PyInstaller did not bundle gui/pro_gallery.json"
+          }
+          $entries = Get-Content $gallery -Raw | ConvertFrom-Json
+          if ($entries.Count -lt 1) {
+            throw "Bundled crosshair gallery is empty"
+          }
+          if (!(Test-Path (Join-Path $bundle "VERSION"))) {
+            throw "PyInstaller did not bundle VERSION"
           }

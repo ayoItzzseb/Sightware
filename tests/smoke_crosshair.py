@@ -77,6 +77,8 @@ def main() -> int:
     print("renderer")
     import crosshair_render as render
     check("cross extent", render.config_extent(cfg)[0] > 0)
+    check("negative monitor origins use signed Tk offsets",
+          render.geometry_string(1920, 1080, -1920, -1080) == "1920x1080-1920-1080")
 
     # ── engine + tab UI ────────────────────────────────────────
     print("engine + tab")

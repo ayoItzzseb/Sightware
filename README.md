@@ -73,8 +73,9 @@ The overlay and display tools never access game processes.
   your real lobby. Without it, Sightware runs on demo data so you can explore
   everything.
 - Data (history, sessions, crosshair library, display profiles) is created on
-  first run under `backend\data\` — and that folder is yours: back it up,
-  copy it, share presets with friends.
+  first run under `backend\data\` when running from source. Packaged `onedir`
+  builds keep it in `data\` beside `Sightware.exe` (with logs in `logs\`).
+  These folders are yours: back them up; share crosshair presets with friends.
 
 ---
 

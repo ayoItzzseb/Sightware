@@ -39,6 +39,7 @@ LWA_COLORKEY = 0x00000001
 CHROMA = 0x030201            # BGR for RGB(1, 2, 3) — the overlay's transparent color
 CHROMA_HEX = "#010203"
 
+
 # Declare Win32 signatures explicitly. ctypes otherwise assumes a C int
 # return type, which can truncate HWND/LONG_PTR values in 64-bit builds.
 _user32.GetAncestor.argtypes = [wt.HWND, wt.UINT]
@@ -236,7 +237,7 @@ class OverlayEngine:
     def _make_window(self, b: dict) -> None:
         w = tk.Toplevel(self.root)
         w.overrideredirect(True)
-        w.geometry(f"{b['w']}x{b['h']}+{b['x']}+{b['y']}")
+        w.geometry(render.geometry_string(b["w"], b["h"], b["x"], b["y"]))
         w.configure(background=CHROMA_HEX)
         w.attributes("-topmost", True)
         try:
