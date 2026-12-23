@@ -15,6 +15,7 @@ import json
 import os
 import platform
 import threading
+import time
 from ctypes import wintypes
 from pathlib import Path
 
@@ -558,7 +559,7 @@ def read_profiles() -> dict:
         except Exception:
             _LOG.exception("Display profile store is unreadable; preserving the original file")
             try:
-                os.replace(_PROFILES, f"{_PROFILES}.unreadable-{int(__import__('time').time())}")
+                os.replace(_PROFILES, f"{_PROFILES}.unreadable-{int(time.time())}")
             except OSError:
                 _LOG.exception("Could not quarantine unreadable display profiles")
             return {}
