@@ -65,7 +65,8 @@ def _load() -> dict:
             try:
                 os.replace(path, f"{path}.unreadable-{int(time.time())}")
             except OSError:
-                pass
+                _LOG.exception("Could not quarantine unreadable session history: %s", path)
+            _LOG.exception("Session history could not be read: %s", path)
             return _empty_store()
     return _empty_store()
 
@@ -87,7 +88,7 @@ def _save() -> None:
                 except OSError:
                     pass
     except Exception:
-        pass
+        _LOG.exception("Failed to persist session history")
 
 
 _STORE = _load()
