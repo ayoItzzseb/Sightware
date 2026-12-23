@@ -7,7 +7,9 @@ async PNG image cache (tk.PhotoImage reads PNG natively — no PIL needed).
 from __future__ import annotations
 
 import hashlib
+import struct
 import threading
+from urllib.parse import urlsplit
 from collections import OrderedDict
 from pathlib import Path
 
@@ -1065,8 +1067,22 @@ class ImageCache:
         except OSError:
             pass
 
+    @staticmethod
+    def _valid_art_url(url: str) -> bool:
+        if not isinstance(url, str) or len(url) > 2048:
+            return False
+        try:
+            parsed = urlsplit(url)
+            return (parsed.scheme == "https"
+                    and parsed.hostname == "media.valorant-api.com"
+                    and parsed.username is None and parsed.password is None
+                    and parsed.port in (None, 443)
+                    and not parsed.fragment)
+        except ValueError:
+            return False
+
     def get(self, url: str | None, *, target: int = 0) -> tk.PhotoImage | None:
-        if not url or not self.load_art_enabled():
+        if not self._valid_art_url(url) or not self.load_art_enabled():
             return None
         key = f"{url}@{target}"
         with self._lock:
@@ -1098,7 +1114,7 @@ class ImageCache:
         return None
 
     def when_ready(self, url: str | None, callback) -> None:
-        if not url:
+        if not self._valid_art_url(url):
             return
         with self._lock:
             subs = self._subscribers.setdefault(url, [])
@@ -1123,13 +1139,31 @@ class ImageCache:
     def _download(self, url: str, path: Path) -> None:
         try:
             import requests
-            resp = requests.get(url, timeout=8,
-                                headers={"User-Agent": "sightware-gui/3.0"})
-            resp.raise_for_status()
-            if not resp.content.startswith(b"\x89PNG"):
-                raise ValueError("not a PNG")
+            chunks = []
+            total = 0
+            with requests.get(
+                    url, timeout=(3, 8), stream=True, allow_redirects=False,
+                    headers={"User-Agent": "sightware-gui/3.0"}) as resp:
+                resp.raise_for_status()
+                length = resp.headers.get("Content-Length")
+                if length and int(length) > 10 * 1024 * 1024:
+                    raise ValueError("art image exceeds the 10 MB limit")
+                for chunk in resp.iter_content(64 * 1024):
+                    if not chunk:
+                        continue
+                    total += len(chunk)
+                    if total > 10 * 1024 * 1024:
+                        raise ValueError("art image exceeds the 10 MB limit")
+                    chunks.append(chunk)
+            content = b"".join(chunks)
+            if (len(content) < 24 or not content.startswith(b"\x89PNG\r\n\x1a\n")
+                    or content[12:16] != b"IHDR"):
+                raise ValueError("response is not a valid PNG header")
+            width, height = struct.unpack(">II", content[16:24])
+            if not width or not height or width > 4096 or height > 4096                     or width * height > 16_000_000:
+                raise ValueError("art image dimensions exceed the safety limit")
             tmp = path.with_suffix(".tmp")
-            tmp.write_bytes(resp.content)
+            tmp.write_bytes(content)
             tmp.replace(path)
         except Exception:
             with self._lock:
