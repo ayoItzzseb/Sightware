@@ -46,7 +46,7 @@ if errorlevel 1 (
 )
 
 echo   [3/3] Verifying install...
-python -c "import requests, tzdata, PIL" >nul 2>nul
+python -c "import requests, tzdata, PIL, dotenv" >nul 2>nul
 if errorlevel 1 (
     echo   [!] Verification failed.
     pause
