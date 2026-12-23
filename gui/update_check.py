@@ -1,12 +1,8 @@
 """Sightware GUI — GitHub update checker & self-updater (Redesign Prototype).
 
-Source of truth: the VERSION file on the repository's main branch.
-When a newer version is published, Sightware can update itself in place:
-
-* downloads the repo ZIP from codeload.github.com
-* extracts it and overlays every file EXCEPT user data
-  (backend/data/, .valtix/, .env, logs)
-* the caller then restarts the app
+Updates are available only from published GitHub releases. The selected release
+archive is staged and version-checked before installation; existing files are
+backed up so a failed replacement can be rolled back.
 
 Purely opt-in: nothing runs unless the user asks for it (or enabled the
 "Automatic updates" setting).
@@ -19,8 +15,7 @@ import shutil
 import sys
 import tempfile
 import zipfile
-from pathlib import PurePosixPath
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 APP_ROOT = Path(__file__).resolve().parents[1]
 VERSION_PATH = APP_ROOT / "VERSION"
@@ -38,7 +33,6 @@ def current_version() -> str:
 
 
 def _parse(ver: str) -> tuple[int, ...]:
-    import re
     nums = re.findall(r"\d+", ver or "")
     return tuple(int(n) for n in nums[:4]) or (0,)
 
@@ -63,15 +57,17 @@ def _remote_version(repo: str | None = None, timeout: float = 6.0) -> str | None
     return tag.lstrip("vV").strip() or None
 
 def check_for_update(repo: str | None = None, timeout: float = 6.0) -> dict:
-    """Returns {status, message, latest?}. status:
-    update_available | up_to_date | error | no_repo"""
+    """Return update status for the configured or explicitly supplied repo."""
     if getattr(sys, "frozen", False):
         return {"status": "unsupported",
                 "message": "In-app updates are not available in packaged builds yet. "
                            "Download the latest Sightware release instead."}
+    repo_name = repo or _repo()
+    if not re.fullmatch(r"[\\w.\\-]+/[\\w.\\-]+", repo_name):
+        return {"status": "error", "message": "Invalid update repository name."}
     mine = current_version()
     try:
-        latest = _remote_version(repo or _repo(), timeout)
+        latest = _remote_version(repo_name, timeout)
     except Exception as e:
         return {"status": "error", "message": f"Update check failed: {e}"}
     if not latest:
@@ -117,7 +113,6 @@ def perform_update(latest: str | None = None, log=None) -> dict:
         return {"ok": False, "message": "A valid published release version is required."}
 
     repo = _repo()
-    tag = latest if latest.lower().startswith("v") else f"v{latest}"
     work = Path(tempfile.mkdtemp(prefix="sightware-update-", dir=str(APP_ROOT)))
     archive = work / "release.zip"
     stage = work / "stage"
