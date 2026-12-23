@@ -12,6 +12,7 @@ from __future__ import annotations
 import os
 import re
 import shutil
+import stat
 import sys
 import tempfile
 import zipfile
@@ -97,6 +98,42 @@ def _preserve(rel_posix: str) -> bool:
         if rel == protected or rel.startswith(protected + "/"):
             return True
     return False
+
+
+def _is_reparse_point(path: Path) -> bool:
+    """Detect links/junctions without following them."""
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return False
+    attrs = getattr(info, "st_file_attributes", 0)
+    reparse = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
+    is_junction = getattr(os.path, "isjunction", lambda _path: False)
+    return stat.S_ISLNK(info.st_mode) or bool(attrs & reparse) or is_junction(path)
+
+
+def _safe_update_target(rel: Path) -> Path:
+    """Resolve an archive-relative target while refusing redirected ancestors."""
+    if rel.is_absolute() or any(part in ("", ".", "..") for part in rel.parts):
+        raise ValueError("Release archive contains an unsafe file path.")
+    root = APP_ROOT.resolve()
+    target = root.joinpath(*rel.parts)
+    current = root
+    for part in rel.parts:
+        current = current / part
+        if _is_reparse_point(current):
+            raise ValueError("Update refused to follow a symlink or junction in the installation path.")
+    try:
+        resolved_parent = target.parent.resolve()
+        root_key = os.path.normcase(os.path.abspath(root))
+        parent_key = os.path.normcase(os.path.abspath(resolved_parent))
+        if os.path.commonpath((root_key, parent_key)) != root_key:
+            raise ValueError("Update target resolves outside the application directory.")
+    except (OSError, ValueError) as exc:
+        if isinstance(exc, ValueError) and "outside" in str(exc):
+            raise
+        raise ValueError("Update target could not be safely resolved.") from exc
+    return target
 
 
 def perform_update(latest: str | None = None, log=None) -> dict:
@@ -247,10 +284,14 @@ def perform_update(latest: str | None = None, log=None) -> dict:
             shutil.copy2(src, target)
             staged.append((target, rel))
 
+        # Validate every destination before the first replacement. Recheck at
+        # use time below to reduce the opportunity for a local link swap.
+        targets = [(src, rel, _safe_update_target(rel)) for src, rel in staged]
         say("Installing release…")
-        for src, rel in staged:
-            dest = APP_ROOT / rel
+        for src, rel, dest in targets:
+            dest = _safe_update_target(rel)
             dest.parent.mkdir(parents=True, exist_ok=True)
+            dest = _safe_update_target(rel)
             saved = None
             if dest.exists():
                 saved = backup / rel

@@ -133,6 +133,8 @@ def _read(path: str, default: dict) -> dict:
 
 def _merge(data: dict, defaults: dict) -> dict:
     """Fill missing keys in place (shallow for dicts, recurse one level)."""
+    if not isinstance(data, dict):
+        data = {}
     for key, val in defaults.items():
         if key not in data:
             data[key] = json.loads(json.dumps(val))
@@ -243,7 +245,12 @@ def library_list() -> list[dict]:
         for fn in sorted(os.listdir(_LIBRARY)):
             if not fn.endswith(".json"):
                 continue
-            cfg = _merge(_read(os.path.join(_LIBRARY, fn), {}), CROSSHAIR_DEFAULT)
+            data = _read(os.path.join(_LIBRARY, fn), {})
+            if not isinstance(data, dict) or any(
+                    key in data and not isinstance(data[key], dict)
+                    for key in ("crosshair", "custom", "pixels")):
+                continue
+            cfg = _merge(data, CROSSHAIR_DEFAULT)
             out.append({"name": fn[:-5], "config": cfg})
     except OSError:
         pass
@@ -284,11 +291,47 @@ def import_pngs(paths: list[str]) -> int:
         if not str(src).lower().endswith(".png"):
             continue
         try:
-            shutil.copyfile(src, _unique(os.path.join(_CUSTOM, os.path.basename(src))))
+            data = _read_safe_png(src)
+            dest = _unique(os.path.join(_CUSTOM, os.path.basename(src)))
+            _atomic_write_bytes(dest, data)
             n += 1
-        except OSError:
+        except (OSError, ValueError):
             pass
     return n
+
+
+def _read_safe_png(path: str, max_bytes: int = 10 * 1024 * 1024) -> bytes:
+    """Read and validate a bounded PNG before it enters the custom library."""
+    import io
+    from PIL import Image
+
+    with open(path, "rb") as fh:
+        data = fh.read(max_bytes + 1)
+    if len(data) > max_bytes or not data.startswith(b"\x89PNG\r\n\x1a\n"):
+        raise ValueError("Image is not a bounded PNG file.")
+    try:
+        with Image.open(io.BytesIO(data)) as image:
+            if image.format != "PNG" or image.width * image.height > 16_000_000:
+                raise ValueError("PNG dimensions or format are not supported.")
+            image.verify()
+    except (OSError, SyntaxError, ValueError) as exc:
+        raise ValueError("PNG image is not safe or readable.") from exc
+    return data
+
+
+def _atomic_write_bytes(path: str, data: bytes) -> None:
+    import tempfile
+
+    fd, temp_path = tempfile.mkstemp(prefix=".import-", dir=os.path.dirname(path))
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(data)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(temp_path, path)
+    finally:
+        if os.path.exists(temp_path):
+            os.remove(temp_path)
 
 
 def custom_png_path(filename: str) -> str:
@@ -373,6 +416,7 @@ def import_pack(src_path: str) -> dict:
 
     result = {"presets": 0, "images": 0, "skipped": 0}
     _ensure_dirs()
+    max_archive = 20 * 1024 * 1024
     max_entries = 200
     max_total = 50 * 1024 * 1024
     max_json = 1 * 1024 * 1024
@@ -380,10 +424,13 @@ def import_pack(src_path: str) -> dict:
     pending = []
 
     try:
+        if os.path.getsize(src_path) > max_archive:
+            raise ValueError("Preset pack exceeds the 20 MB compressed-size limit.")
         with zipfile.ZipFile(src_path) as zf:
-            infos = [info for info in zf.infolist() if not info.is_dir()]
-            if len(infos) > max_entries:
-                raise ValueError("Preset pack contains too many files.")
+            all_infos = zf.infolist()
+            if len(all_infos) > max_entries:
+                raise ValueError("Preset pack contains too many entries.")
+            infos = [info for info in all_infos if not info.is_dir()]
             total = sum(info.file_size for info in infos)
             if total > max_total:
                 raise ValueError("Preset pack exceeds the 50 MB uncompressed limit.")
@@ -429,20 +476,16 @@ def import_pack(src_path: str) -> dict:
                         raise ValueError(f"{filename} is not valid UTF-8 JSON.") from exc
                     if not isinstance(parsed, dict):
                         raise ValueError(f"{filename} must contain a JSON object.")
+                    if any(key in parsed and not isinstance(parsed[key], dict)
+                           for key in ("crosshair", "custom", "pixels")):
+                        raise ValueError(f"{filename} has an invalid preset structure.")
                     # Reject unreasonable nesting/complexity before saving.
                     if len(data) > max_json:
                         raise ValueError(f"{filename} is too large.")
                 else:
                     if not data.startswith(b"\x89PNG\r\n\x1a\n"):
                         raise ValueError(f"{filename} is not a valid PNG file.")
-                    try:
-                        from PIL import Image
-                        with Image.open(io.BytesIO(data)) as image:
-                            if image.format != "PNG" or image.width * image.height > 16_000_000:
-                                raise ValueError(f"{filename} has unsupported image dimensions or format.")
-                            image.verify()
-                    except Exception as exc:
-                        raise ValueError(f"{filename} is not a safe, readable PNG image.") from exc
+                    _validate_png_bytes(data, filename)
                 pending.append((dest_dir, final_name, data, kind))
 
         # Write only after the complete archive has passed validation.
@@ -466,6 +509,19 @@ def import_pack(src_path: str) -> dict:
     except (OSError, zipfile.BadZipFile, ValueError, RecursionError) as exc:
         result["error"] = str(exc)
         return result
+
+
+def _validate_png_bytes(data: bytes, filename: str = "image.png") -> None:
+    import io
+    from PIL import Image
+
+    try:
+        with Image.open(io.BytesIO(data)) as image:
+            if image.format != "PNG" or image.width * image.height > 16_000_000:
+                raise ValueError(f"{filename} has unsupported image dimensions or format.")
+            image.verify()
+    except (OSError, SyntaxError, ValueError) as exc:
+        raise ValueError(f"{filename} is not a safe, readable PNG image.") from exc
 
 
 # ── per-app crosshair memory ───────────────────────────────────

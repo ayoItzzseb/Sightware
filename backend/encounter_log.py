@@ -13,6 +13,7 @@ _DATA_DIR = os.environ.get("VALTIX_DATA_DIR") or os.path.join(os.path.dirname(os
 _PATH = os.path.join(_DATA_DIR, "encounters.json")
 _LOCK = threading.RLock()
 _LOG = get_logger("encounters")
+_PRESERVE_FUTURE_VERSION = False
 
 
 def _empty_store() -> dict:
@@ -20,9 +21,15 @@ def _empty_store() -> dict:
 
 
 def _load() -> dict:
+    global _PRESERVE_FUTURE_VERSION
     try:
         with open(_PATH, encoding="utf-8") as fh:
             raw = json.load(fh)
+        version = raw.get("version") if isinstance(raw, dict) else None
+        if isinstance(version, int) and not isinstance(version, bool) and version > 2:
+            _PRESERVE_FUTURE_VERSION = True
+            _LOG.error("Encounter history uses unsupported future version %s; preserving original file", version)
+            return _empty_store()
         if isinstance(raw, dict) and raw.get("version") == 2 and isinstance(raw.get("accounts"), dict):
             return raw
         out = _empty_store()
@@ -41,6 +48,8 @@ def _load() -> dict:
 
 
 def _save() -> None:
+    if _PRESERVE_FUTURE_VERSION:
+        return
     try:
         os.makedirs(_DATA_DIR, exist_ok=True)
         fd, tmp = tempfile.mkstemp(dir=_DATA_DIR, prefix=".encounters-", suffix=".tmp")
