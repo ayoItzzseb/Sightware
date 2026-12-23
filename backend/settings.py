@@ -97,7 +97,7 @@ def _load_raw() -> dict:
         except json.JSONDecodeError:
             # Preserve malformed user settings for recovery instead of silently
             # leaving the damaged file in place until the next save.
-            quarantine = f"{_PATH}.unreadable-{int(time.time())}"
+            quarantine = f"{_PATH}.unreadable-{time.time_ns()}"
             try:
                 os.replace(_PATH, quarantine)
                 _LOG.error("Invalid settings JSON was preserved at %s", quarantine)
