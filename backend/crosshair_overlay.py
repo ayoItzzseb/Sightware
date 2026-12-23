@@ -43,13 +43,13 @@ CHROMA_HEX = "#010203"
 # return type, which can truncate HWND/LONG_PTR values in 64-bit builds.
 _user32.GetAncestor.argtypes = [wt.HWND, wt.UINT]
 _user32.GetAncestor.restype = wt.HWND
-_user32.GetMonitorInfoW.argtypes = [wt.HMONITOR, ctypes.POINTER(wt.MONITORINFO)]
+_user32.GetMonitorInfoW.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
 _user32.GetMonitorInfoW.restype = wt.BOOL
 _user32.EnumDisplayMonitors.argtypes = [
     wt.HDC, ctypes.POINTER(wt.RECT), ctypes.c_void_p, wt.LPARAM]
 _user32.EnumDisplayMonitors.restype = wt.BOOL
 _user32.SetLayeredWindowAttributes.argtypes = [
-    wt.HWND, wt.COLORREF, wt.BYTE, wt.DWORD]
+    wt.HWND, wt.DWORD, wt.BYTE, wt.DWORD]
 _user32.SetLayeredWindowAttributes.restype = wt.BOOL
 _user32.SetWindowPos.argtypes = [
     wt.HWND, wt.HWND, ctypes.c_int, ctypes.c_int, ctypes.c_int,
