@@ -6,7 +6,7 @@ title Sightware GUI Edition - Build .exe
 echo.
 echo   SIGHTWARE - GUI EDITION - EXE BUILDER
 echo   ==================================
-echo   Builds a single dist\Sightware.exe (PyInstaller, onefile, windowed).
+echo   Builds dist\Sightware\Sightware.exe (PyInstaller onedir, windowed).
 echo   Build-time only: PyInstaller is installed into your Python.
 echo.
 
@@ -34,8 +34,8 @@ if errorlevel 1 (
 )
 
 echo.
-echo   Done: dist\Sightware.exe
-echo   Copy it anywhere - it creates data\ and logs\ folders next to itself.
+echo   Done: dist\Sightware\Sightware.exe
+echo   Copy the complete dist\Sightware\ folder - keep its contents together.
 echo.
 pause
 endlocal
