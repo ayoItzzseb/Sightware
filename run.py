@@ -21,8 +21,6 @@ if getattr(sys, "frozen", False):
     # PyInstaller build: keep data & logs next to the exe, not in the
     # ephemeral _MEIPASS bundle dir.
     ROOT = Path(sys.executable).resolve().parent
-    os.environ.setdefault("VALTIX_DATA_DIR", str(ROOT / "data"))
-    os.environ.setdefault("SIGHTWARE_LOG_DIR", str(ROOT / "logs"))
 
 # Load optional per-install overrides before importing any backend modules.
 # Environment variables already supplied by the caller take precedence.
@@ -31,6 +29,10 @@ try:
     load_dotenv(ROOT / ".env", override=False)
 except ImportError:
     pass
+
+if getattr(sys, "frozen", False):
+    os.environ.setdefault("VALTIX_DATA_DIR", str(ROOT / "data"))
+    os.environ.setdefault("SIGHTWARE_LOG_DIR", str(ROOT / "logs"))
 
 # Native crashes normally disappear under pythonw. Create the log directory
 # first, and resolve it after the frozen/source paths have been selected.
