@@ -147,8 +147,10 @@ def main() -> int:
     check("window prefs persist",
           merged.get("windowGeometry") == "1280x820"
           and merged.get("lastTab") == "live")
-    from gui.update_check import current_version, _parse
+    from gui.update_check import current_version, _parse, _preserve
     check("local version parses", _parse(current_version()) > (0,))
+    check("updater preserves protected paths case-insensitively",
+          _preserve(".VALTIX/history.json") and _preserve(".ENV"))
     check("version comparison normalizes trailing zeroes",
           _parse("1.2") == _parse("1.2.0"))
 
