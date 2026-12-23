@@ -31,6 +31,15 @@ for _xinput_dll in ("xinput1_4.dll", "xinput1_3.dll", "xinput9_1_9.dll"):
         continue
 
 GetAsyncKeyState = _user32.GetAsyncKeyState
+GetAsyncKeyState.argtypes = [ctypes.c_int]
+GetAsyncKeyState.restype = ctypes.c_short
+
+_user32.GetForegroundWindow.argtypes = []
+_user32.GetForegroundWindow.restype = wt.HWND
+_user32.GetWindowTextLengthW.argtypes = [wt.HWND]
+_user32.GetWindowTextLengthW.restype = ctypes.c_int
+_user32.GetWindowTextW.argtypes = [wt.HWND, wt.LPWSTR, ctypes.c_int]
+_user32.GetWindowTextW.restype = ctypes.c_int
 
 VK_MODIFIERS = {
     0xA0: "LEFT SHIFT", 0xA1: "RIGHT SHIFT",
