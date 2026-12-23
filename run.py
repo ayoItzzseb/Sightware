@@ -47,9 +47,16 @@ def _hide_console() -> None:
         return
     try:
         import ctypes
-        hwnd = ctypes.windll.kernel32.GetConsoleWindow()
+        from ctypes import wintypes
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        user32 = ctypes.WinDLL("user32", use_last_error=True)
+        kernel32.GetConsoleWindow.argtypes = []
+        kernel32.GetConsoleWindow.restype = wintypes.HWND
+        user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
+        user32.ShowWindow.restype = wintypes.BOOL
+        hwnd = kernel32.GetConsoleWindow()
         if hwnd:
-            ctypes.windll.user32.ShowWindow(hwnd, 0)
+            user32.ShowWindow(hwnd, 0)
     except Exception:
         pass
 
@@ -60,7 +67,7 @@ def _single_instance() -> None:
     try:
         import ctypes
         from ctypes import wintypes
-        k32 = ctypes.windll.kernel32
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
         k32.CreateMutexW.restype = wintypes.HANDLE
         k32.CreateMutexW.argtypes = (wintypes.LPVOID, wintypes.BOOL,
                                      wintypes.LPCWSTR)
