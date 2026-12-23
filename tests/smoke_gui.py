@@ -5,8 +5,10 @@ Run:  python -I tests/smoke_gui.py
 """
 from __future__ import annotations
 
+import atexit
 import os
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -16,6 +18,11 @@ sys.path.insert(0, str(ROOT / "backend"))
 
 os.environ["DATA_SOURCE"] = "demo"
 os.environ["VALTIX_QUIET"] = "1"
+
+# Keep smoke-test persistence isolated from the user's real profile.
+_TEST_DATA = tempfile.TemporaryDirectory(prefix="sightware-smoke-")
+atexit.register(_TEST_DATA.cleanup)
+os.environ["VALTIX_DATA_DIR"] = _TEST_DATA.name
 
 FAILURES: list[str] = []
 
