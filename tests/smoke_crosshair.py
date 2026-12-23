@@ -168,7 +168,7 @@ def main() -> int:
 
     eng.stop()
     check("engine stops clean", len(eng.windows) == 0)
-    app.destroy()
+    app._on_close()
 
     if saved_overlay is not None:
         overlay_file.write_text(saved_overlay, encoding="utf-8")
