@@ -50,7 +50,7 @@ SETTING_DEFS = [
           "has started."},
     {"key": "loadArt", "t": "Game art from valorant-api.com",
      "d": "Agent portraits and rank icons load from the public community CDN "
-          "(GET only, no personal data). Turn off for zero third-party "
+          "(GET only, no personal data). Turn off to stop these art "
           "requests."},
     {"key": "autoUpdates", "t": "Automatic update checks",
      "d": "Off by default. When enabled, Sightware checks GitHub on launch and "
