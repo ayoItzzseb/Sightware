@@ -22,7 +22,7 @@ VERSION_PATH = APP_ROOT / "VERSION"
 DEFAULT_REPO = "ayoItzzseb/Sightware"
 
 # never overwritten by an update
-PRESERVE = ("backend/data", ".valtix", ".env", "docs", "__pycache__")
+PRESERVE = ("backend/data", ".valtix", ".env", ".sightware", "logs", "docs", "__pycache__")
 
 
 def current_version() -> str:
@@ -34,12 +34,12 @@ def current_version() -> str:
 
 def _parse(ver: str) -> tuple[int, ...]:
     nums = re.findall(r"\d+", ver or "")
-    return tuple(int(n) for n in nums[:4]) or (0,)
+    values = [int(n) for n in nums[:4]]
+    return tuple((values + [0, 0, 0, 0])[:4])
 
 
 def _repo() -> str:
     repo = os.getenv("UPDATE_REPO", DEFAULT_REPO).strip()
-    import re
     return repo if re.fullmatch(r"[\w.\-]+/[\w.\-]+", repo) else DEFAULT_REPO
 
 
