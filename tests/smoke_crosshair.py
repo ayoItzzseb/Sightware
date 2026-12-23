@@ -7,8 +7,10 @@ from __future__ import annotations
 
 import base64
 import io
+import atexit
 import os
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -17,6 +19,12 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "backend"))
 
 os.environ["VALTIX_QUIET"] = "1"
+
+# Keep smoke-test writes away from the real user profile. The temporary
+# directory is removed automatically when the test process exits.
+_TEST_DATA = tempfile.TemporaryDirectory(prefix="sightware-smoke-")
+atexit.register(_TEST_DATA.cleanup)
+os.environ["VALTIX_DATA_DIR"] = _TEST_DATA.name
 
 FAILURES: list[str] = []
 
@@ -34,7 +42,7 @@ def main() -> int:
     # the user's live overlay.json may legitimately have the overlay switched
     # off — snapshot and force it on for the engine checks, restore afterwards
     import json
-    overlay_file = ROOT / "backend" / "data" / "crosshair" / "overlay.json"
+    overlay_file = Path(os.environ["VALTIX_DATA_DIR"]) / "crosshair" / "overlay.json"
     saved_overlay = overlay_file.read_text(encoding="utf-8") if overlay_file.is_file() else None
     if saved_overlay is not None:
         data = json.loads(saved_overlay)
