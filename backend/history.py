@@ -11,11 +11,13 @@ import time
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import valapi
+from sightwarelog import get_logger
 from vconstants import map_name_from_path, rank_from_tier
 
 _DATA_DIR = os.environ.get("VALTIX_DATA_DIR") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
 _PATH = os.path.join(_DATA_DIR, "rr_history.json")
 _LOCK = threading.RLock()
+_LOG = get_logger("history")
 _MAX_POINTS = 2000
 _REFRESH_TTL = 600.0
 _MIN_TOTAL = 20
@@ -60,10 +62,11 @@ def _load() -> dict:
     except FileNotFoundError:
         return _empty_store()
     except Exception:
+        _LOG.exception("Rank history could not be read; preserving the unreadable file")
         try:
             os.replace(_PATH, f"{_PATH}.unreadable-{int(time.time())}")
         except OSError:
-            pass
+            _LOG.exception("Could not quarantine the unreadable rank history file")
         return _empty_store()
 
 
@@ -84,7 +87,7 @@ def _save() -> None:
                 except OSError:
                     pass
     except Exception:
-        pass
+        _LOG.exception("Failed to persist rank history")
 
 
 _STORE = _load()
