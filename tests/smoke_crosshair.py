@@ -146,7 +146,11 @@ def main() -> int:
     import ctypes
     from ctypes import wintypes as wt
     child = eng.windows[0].winfo_id()
-    user32 = ctypes.WinDLL("user32")
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    user32.GetAncestor.argtypes = [wt.HWND, wt.UINT]
+    user32.GetAncestor.restype = wt.HWND
+    user32.GetWindowLongPtrW.argtypes = [wt.HWND, ctypes.c_int]
+    user32.GetWindowLongPtrW.restype = ctypes.c_ssize_t
     hwnd = user32.GetAncestor(child, 2)  # GA_ROOT — the real top window
     style = user32.GetWindowLongPtrW(hwnd, -20)
     check("WS_EX_TRANSPARENT set", bool(style & 0x20))
@@ -155,6 +159,13 @@ def main() -> int:
 
     class POINT(ctypes.Structure):
         _fields_ = [("x", ctypes.c_long), ("y", ctypes.c_long)]
+
+    user32.WindowFromPoint.argtypes = [POINT]
+    user32.WindowFromPoint.restype = wt.HWND
+    user32.GetClassNameW.argtypes = [wt.HWND, wt.LPWSTR, ctypes.c_int]
+    user32.GetClassNameW.restype = ctypes.c_int
+    user32.GetWindowThreadProcessId.argtypes = [wt.HWND, ctypes.POINTER(wt.DWORD)]
+    user32.GetWindowThreadProcessId.restype = wt.DWORD
 
     root_hwnd = user32.GetAncestor(hwnd, 2)  # GA_ROOT — the real top window
     sw = eng.windows[0].winfo_screenwidth() // 2
