@@ -2,8 +2,8 @@
 
 # Sightware
 
-**Live VALORANT scoreboard, crosshair overlay, and display workspace —
-one native Windows app. No web dashboard, no browser, no server. Just Python.**
+**Live VALORANT scoreboard, crosshair overlay, and display workspace in one
+local-first native Windows app. No web dashboard, browser, or hosted server.**
 
 Live Board · Performance · Encounters · Sessions · Collection ·
 **Crosshair Overlay** · **Display (ChromaDesk)**
@@ -22,9 +22,11 @@ Sightware is a ground-up native tkinter rebuild of the old Flask + web dashboard
 - **Display workspace** — ChromaDesk's monitor controls: resolution modes,
   NVIDIA Digital Vibrance, desktop saturation, and display profiles.
 
-Everything runs locally on your PC. Sightware talks only to your own Riot client
-session (the same local API the game UI uses) — and the overlay/display tools
-never touch game processes at all.
+Your settings, match history, sessions, crosshair presets, and display profiles
+are stored locally. Live game data is read from your own Riot client session
+(the same local API the game UI uses). Sightware also downloads public game
+metadata and artwork from `valorant-api.com`; optional update checks contact
+GitHub. The overlay and display tools never access game processes.
 
 ---
 
@@ -78,7 +80,7 @@ never touch game processes at all.
 | **Performance** | RR history chart with hover tooltips, win-rate / net-RR / personal-best cards, next-rank progress bar, per-agent & per-map splits, weekday/daypart schedule, promotion & demotion log, last 60 matches (click → full match report with round timeline), per-match notes/tags/bookmarks, play-calendar heatmap, multi-account switcher. |
 | **Encounters** | Local smurf radar: everyone you played with or against (2+ games), W–L with/against, top agent, K/D & HS% alongside, rank/peak, last seen. |
 | **Sessions** | Session tracker with goals (+RR, reach rank, N matches, stop-loss), live goal progress, archive with outcomes. |
-| **Collection** | Skin collection value (VP + USD approx), wallet, rarity breakdown, top skins, recent acquisitions — read locally from your client. |
+| **Collection** | Skin collection value (VP + USD approx), wallet, rarity breakdown, top skins, recent acquisitions — inventory data is read locally from your client; public item metadata/artwork may be downloaded. |
 | **Crosshair** | Full crosshair overlay: cross / circle / dot editor with per-line toggles, outline and alpha, a 32×32 pixel-art editor, PNG image crosshairs, preset library with one-click **Simple Sight import**, quickload hotkeys (F1–F4), hide/show hotkey (F10), aim-down-sights mode (hold MOUSE RIGHT to hide the crosshair or switch to a second one), optional gamepad bindings, per-app visibility whitelist. Live preview mirrors the overlay exactly; rendering is antialiased. |
 | **Display** | ChromaDesk integrated: per-monitor resolution modes (favorites + Windows' own 15-second apply-or-revert confirmation), NVIDIA Digital Vibrance, whole-desktop saturation (0–300 % via the Magnification API), manual display profiles, restore-on-exit. |
 
@@ -130,10 +132,12 @@ use it at your own discretion.
 
 ## 🔒 Privacy
 
-Sightware is 100 % local. Dashboard, settings, history, statistics, the crosshair
-library and display profiles live on this PC. Riot communication is only your
-own client session — the same local API the game UI uses. No telemetry, no
-accounts, no cloud.
+Sightware is local-first. Settings, history, statistics, sessions, the crosshair
+library and display profiles live on this PC. Live VALORANT data is read from
+your own local Riot client session. Public game metadata and artwork can be
+requested from `valorant-api.com`; GitHub is contacted only for update checks or
+source updates. Sightware does not send telemetry or upload your local history,
+settings, or crosshair library.
 
 ---
 
@@ -158,7 +162,7 @@ backend/                flat domain modules (riot_client, live_match, history,
   crosshair_*           overlay engine: store / render / input / overlay
   display_engine.py     ChromaDesk: display modes, NVAPI, magnification, profiles
 gui/                    tkinter app: theme, widgets, tabs/, dialogs
-tests/                  smoke tests (no network needed)
+tests/                  smoke tests (core checks are offline)
 install.bat / start.bat / build.bat
 Sightware.spec             PyInstaller spec for build.bat
 ```
