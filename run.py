@@ -24,6 +24,14 @@ if getattr(sys, "frozen", False):
     os.environ.setdefault("VALTIX_DATA_DIR", str(ROOT / "data"))
     os.environ.setdefault("SIGHTWARE_LOG_DIR", str(ROOT / "logs"))
 
+# Load optional per-install overrides before importing any backend modules.
+# Environment variables already supplied by the caller take precedence.
+try:
+    from dotenv import load_dotenv
+    load_dotenv(ROOT / ".env", override=False)
+except ImportError:
+    pass
+
 # Native crashes normally disappear under pythonw. Create the log directory
 # first, and resolve it after the frozen/source paths have been selected.
 import faulthandler
@@ -87,7 +95,7 @@ def main() -> None:
             pass
 
     args = sys.argv[1:]
-    if "--demo" in args and "DATA_SOURCE" not in os.environ:
+    if "--demo" in args:
         os.environ["DATA_SOURCE"] = "demo"
     os.environ.setdefault("VALTIX_QUIET", "1")
 
