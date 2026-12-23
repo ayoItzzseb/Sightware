@@ -40,3 +40,16 @@ jobs:
 
       - name: Run headless core smoke checks
         run: python -I tests/smoke_core.py
+
+      - name: Install PyInstaller
+        run: python -m pip install pyinstaller
+
+      - name: Build packaged Windows application
+        run: python -m PyInstaller Sightware.spec --noconfirm --clean
+
+      - name: Verify packaged executable
+        shell: pwsh
+        run: |
+          if (!(Test-Path "dist/Sightware/Sightware.exe")) {
+            throw "PyInstaller did not produce dist/Sightware/Sightware.exe"
+          }
