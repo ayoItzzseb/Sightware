@@ -735,5 +735,11 @@ class AppCore:
                  "what": "public game-art/metadata GETs (agent portraits, rank icons, "
                          "maps); no personal data sent; disable with the 'Game art' "
                          "setting"},
+                {"destination": "api.riotgames.com",
+                 "what": "official Riot account/match API requests only when an API "
+                         "key is configured or official data mode is selected"},
+                {"destination": "GitHub",
+                 "what": "version checks and source-update downloads when requested "
+                         "or when automatic update checks are enabled"},
             ],
         }
