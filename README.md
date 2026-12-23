@@ -135,8 +135,10 @@ use it at your own discretion.
 Sightware is local-first. Settings, history, statistics, sessions, the crosshair
 library and display profiles live on this PC. Live VALORANT data is read from
 your own local Riot client session. Public game metadata and artwork can be
-requested from `valorant-api.com`; GitHub is contacted only for update checks or
-source updates. Sightware does not send telemetry or upload your local history,
+requested from `valorant-api.com`; if you configure a Riot API key or choose
+official data mode, Sightware can also contact Riot's official API. GitHub is
+contacted for version checks and source updates. Sightware does not send
+telemetry or upload your local history,
 settings, or crosshair library.
 
 ---
