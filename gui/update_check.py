@@ -173,24 +173,27 @@ def perform_update(latest: str | None = None, log=None) -> dict:
         say("Validating release archive…")
         stage.mkdir()
         with zipfile.ZipFile(archive) as zf:
-            infos = [i for i in zf.infolist() if not i.is_dir()]
-            if len(infos) > 5000:
-                raise ValueError("Release archive contains too many files.")
-            uncompressed = sum(i.file_size for i in infos)
-            if uncompressed > 250 * 1024 * 1024:
-                raise ValueError("Release archive expands beyond the 250 MB safety limit.")
+            all_infos = zf.infolist()
+            if len(all_infos) > 5000:
+                raise ValueError("Release archive contains too many entries.")
+            infos = []
             root_names = set()
-            for info in infos:
+            for info in all_infos:
                 name = info.filename.replace("\\", "/")
                 parts = PurePosixPath(name).parts
                 if (not parts or name.startswith("/") or
                     any(part in ("", ".", "..") for part in parts) or
-                    (len(parts[0]) > 0 and ":" in parts[0])):
+                    ":" in parts[0]):
                     raise ValueError("Release archive contains an unsafe file path.")
                 mode = (info.external_attr >> 16) & 0o170000
-                if mode == 0o120000:
-                    raise ValueError("Release archive contains an unsupported symbolic link.")
+                if mode == 0o120000 or (mode and mode not in (0o100000, 0o040000)):
+                    raise ValueError("Release archive contains an unsupported file type.")
                 root_names.add(parts[0])
+                if not info.is_dir():
+                    infos.append(info)
+            uncompressed = sum(i.file_size for i in infos)
+            if uncompressed > 250 * 1024 * 1024:
+                raise ValueError("Release archive expands beyond the 250 MB safety limit.")
             if len(root_names) != 1:
                 raise ValueError("Release archive has an unexpected directory layout.")
             zf.extractall(stage)
