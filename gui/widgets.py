@@ -1130,6 +1130,17 @@ class ImageCache:
 
     @staticmethod
     def _load_scaled(path: Path, target: int) -> tk.PhotoImage | None:
+        if path.stat().st_size > 10 * 1024 * 1024:
+            raise ValueError("cached art image exceeds the 10 MB limit")
+        with path.open("rb") as fh:
+            header = fh.read(24)
+        if (len(header) < 24 or not header.startswith(b"\\x89PNG\\r\\n\\x1a\\n")
+                or header[12:16] != b"IHDR"):
+            raise ValueError("cached art image has an invalid PNG header")
+        width, height = struct.unpack(">II", header[16:24])
+        if (not width or not height or width > 4096 or height > 4096
+                or width * height > 16_000_000):
+            raise ValueError("cached art image dimensions exceed the safety limit")
         photo = tk.PhotoImage(file=str(path))
         if target and photo.width() > target * 1.6:
             factor = max(1, round(photo.width() / target))
@@ -1160,7 +1171,8 @@ class ImageCache:
                     or content[12:16] != b"IHDR"):
                 raise ValueError("response is not a valid PNG header")
             width, height = struct.unpack(">II", content[16:24])
-            if not width or not height or width > 4096 or height > 4096                     or width * height > 16_000_000:
+            if (not width or not height or width > 4096 or height > 4096
+                    or width * height > 16_000_000):
                 raise ValueError("art image dimensions exceed the safety limit")
             tmp = path.with_suffix(".tmp")
             tmp.write_bytes(content)
