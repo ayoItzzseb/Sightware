@@ -798,7 +798,14 @@ class SightwareApp(tk.Tk):
                                            lambda: self.toast.show(m))),
             self._on_update_installed,
             on_error=lambda e: self._post_ui(
-                lambda: self.toast.show(f"Update failed: {e}", kind="error")))
+                lambda: self._on_update_error(e)))
+
+    def _on_update_error(self, error) -> None:
+        try:
+            self.update_btn.configure(state="normal")
+        except tk.TclError:
+            pass
+        self.toast.show(f"Update failed: {error}", kind="error")
 
     def _on_update_installed(self, result) -> None:
         if not result.get("ok"):
