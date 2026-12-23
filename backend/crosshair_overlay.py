@@ -39,10 +39,33 @@ LWA_COLORKEY = 0x00000001
 CHROMA = 0x030201            # BGR for RGB(1, 2, 3) — the overlay's transparent color
 CHROMA_HEX = "#010203"
 
+# Declare Win32 signatures explicitly. ctypes otherwise assumes a C int
+# return type, which can truncate HWND/LONG_PTR values in 64-bit builds.
+_user32.GetAncestor.argtypes = [wt.HWND, wt.UINT]
+_user32.GetAncestor.restype = wt.HWND
+_user32.GetMonitorInfoW.argtypes = [wt.HMONITOR, ctypes.POINTER(wt.MONITORINFO)]
+_user32.GetMonitorInfoW.restype = wt.BOOL
+_user32.EnumDisplayMonitors.argtypes = [
+    wt.HDC, ctypes.POINTER(wt.RECT), ctypes.c_void_p, wt.LPARAM]
+_user32.EnumDisplayMonitors.restype = wt.BOOL
+_user32.SetLayeredWindowAttributes.argtypes = [
+    wt.HWND, wt.COLORREF, wt.BYTE, wt.DWORD]
+_user32.SetLayeredWindowAttributes.restype = wt.BOOL
+_user32.SetWindowPos.argtypes = [
+    wt.HWND, wt.HWND, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+    ctypes.c_int, wt.UINT]
+_user32.SetWindowPos.restype = wt.BOOL
+
 if ctypes.sizeof(ctypes.c_void_p) == 8:
-    _user32.GetWindowLongPtrW = _user32.GetWindowLongPtrW
-    _user32.SetWindowLongPtrW = _user32.SetWindowLongPtrW
+    _user32.GetWindowLongPtrW.argtypes = [wt.HWND, ctypes.c_int]
+    _user32.GetWindowLongPtrW.restype = ctypes.c_ssize_t
+    _user32.SetWindowLongPtrW.argtypes = [wt.HWND, ctypes.c_int, ctypes.c_ssize_t]
+    _user32.SetWindowLongPtrW.restype = ctypes.c_ssize_t
 else:  # pragma: no cover — 32-bit fallback
+    _user32.GetWindowLongW.argtypes = [wt.HWND, ctypes.c_int]
+    _user32.GetWindowLongW.restype = ctypes.c_long
+    _user32.SetWindowLongW.argtypes = [wt.HWND, ctypes.c_int, ctypes.c_long]
+    _user32.SetWindowLongW.restype = ctypes.c_long
     _user32.GetWindowLongPtrW = _user32.GetWindowLongW
     _user32.SetWindowLongPtrW = _user32.SetWindowLongW
 
