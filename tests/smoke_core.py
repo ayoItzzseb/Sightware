@@ -21,6 +21,10 @@ os.environ["VALTIX_QUIET"] = "1"
 _TEST_DATA = tempfile.TemporaryDirectory(prefix="sightware-smoke-")
 atexit.register(_TEST_DATA.cleanup)
 os.environ["VALTIX_DATA_DIR"] = _TEST_DATA.name
+Path(_TEST_DATA.name, "settings.json").write_text(
+    '{"assistantEnabled": false, "assistantAutoStart": false, '
+    '"localHistoryEnabled": false, "autoUpdates": false}',
+    encoding="utf-8")
 
 FAILURES: list[str] = []
 
