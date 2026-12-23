@@ -24,6 +24,7 @@ os.environ["VALTIX_QUIET"] = "1"
 _TEST_DATA = tempfile.TemporaryDirectory(prefix="sightware-smoke-")
 atexit.register(_TEST_DATA.cleanup)
 os.environ["VALTIX_DATA_DIR"] = _TEST_DATA.name
+os.environ["SIGHTWARE_LOG_DIR"] = str(Path(_TEST_DATA.name) / "logs")
 Path(_TEST_DATA.name, "settings.json").write_text(
     '{"assistantEnabled": false, "assistantAutoStart": false, '
     '"localHistoryEnabled": false, "autoUpdates": false}',
