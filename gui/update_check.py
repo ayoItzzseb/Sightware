@@ -14,10 +14,12 @@ Purely opt-in: nothing runs unless the user asks for it (or enabled the
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import sys
 import tempfile
 import zipfile
+from pathlib import PurePosixPath
 from pathlib import Path
 
 APP_ROOT = Path(__file__).resolve().parents[1]
@@ -47,28 +49,18 @@ def _repo() -> str:
     return repo if re.fullmatch(r"[\w.\-]+/[\w.\-]+", repo) else DEFAULT_REPO
 
 
-def _remote_version(timeout: float = 6.0) -> str | None:
+def _remote_version(repo: str | None = None, timeout: float = 6.0) -> str | None:
     import requests
-    repo = _repo()
-    # 1) GitHub release tag, if any (nice for tagged releases)
-    try:
-        resp = requests.get(
-            f"https://api.github.com/repos/{repo}/releases/latest",
-            timeout=timeout, headers={"Accept": "application/vnd.github+json"})
-        if resp.ok:
-            tag = (resp.json() or {}).get("tag_name") or ""
-            if tag.strip("vV "):
-                return tag.lstrip("vV").strip()
-    except Exception:
-        pass
-    # 2) fall back to the VERSION file on main
+    repo = repo or _repo()
+    # Only advertise updates that have a published release tag. A moving
+    # branch is not a reproducible update target.
     resp = requests.get(
-        f"https://raw.githubusercontent.com/{repo}/main/VERSION",
-        timeout=timeout)
-    if resp.ok:
-        return resp.text.strip()
-    return None
-
+        f"https://api.github.com/repos/{repo}/releases/latest",
+        timeout=timeout, headers={"Accept": "application/vnd.github+json"})
+    if not resp.ok:
+        return None
+    tag = (resp.json() or {}).get("tag_name") or ""
+    return tag.lstrip("vV").strip() or None
 
 def check_for_update(repo: str | None = None, timeout: float = 6.0) -> dict:
     """Returns {status, message, latest?}. status:
@@ -79,7 +71,7 @@ def check_for_update(repo: str | None = None, timeout: float = 6.0) -> dict:
                            "Download the latest Sightware release instead."}
     mine = current_version()
     try:
-        latest = _remote_version(timeout)
+        latest = _remote_version(repo or _repo(), timeout)
     except Exception as e:
         return {"status": "error", "message": f"Update check failed: {e}"}
     if not latest:
@@ -103,10 +95,10 @@ def _preserve(rel_posix: str) -> bool:
 
 
 def perform_update(latest: str | None = None, log=None) -> dict:
-    """Download the source update and overlay it onto a source install.
+    """Install a published, version-pinned release into a source checkout.
 
-    Returns {ok, message}. User data under backend/data/, .valtix/ and
-    .env is never touched. Call restart_app() afterwards.
+    Files are staged and verified before replacement. If replacement fails,
+    files already replaced during this attempt are restored from backups.
     """
     if getattr(sys, "frozen", False):
         return {"ok": False,
@@ -121,49 +113,122 @@ def perform_update(latest: str | None = None, log=None) -> dict:
             except Exception:
                 pass
 
+    if not latest or not re.fullmatch(r"[0-9A-Za-z][0-9A-Za-z._+-]{0,63}", latest):
+        return {"ok": False, "message": "A valid published release version is required."}
+
     repo = _repo()
+    tag = latest if latest.lower().startswith("v") else f"v{latest}"
+    work = Path(tempfile.mkdtemp(prefix="sightware-update-", dir=str(APP_ROOT)))
+    archive = work / "release.zip"
+    stage = work / "stage"
+    backup = work / "backup"
+    replaced: list[tuple[Path, Path | None]] = []
     try:
-        say("Downloading update…")
-        resp = requests.get(
-            f"https://codeload.github.com/{repo}/zip/refs/heads/main",
-            timeout=60, stream=True)
-        resp.raise_for_status()
-        tmp_zip = Path(tempfile.gettempdir()) / f"sightware-update-{latest or 'main'}.zip"
-        with open(tmp_zip, "wb") as f:
-            for chunk in resp.iter_content(1 << 15):
-                f.write(chunk)
+        say(f"Downloading release {tag}…")
+        url = f"https://codeload.github.com/{repo}/zip/refs/tags/{tag}"
+        with requests.get(url, timeout=60, stream=True) as resp:
+            resp.raise_for_status()
+            total = 0
+            with archive.open("wb") as fh:
+                for chunk in resp.iter_content(1 << 16):
+                    if not chunk:
+                        continue
+                    total += len(chunk)
+                    if total > 100 * 1024 * 1024:
+                        raise ValueError("Release archive exceeds the 100 MB download limit.")
+                    fh.write(chunk)
 
-        say("Extracting…")
-        tmp_dir = Path(tempfile.mkdtemp(prefix="sightware-update-"))
-        with zipfile.ZipFile(tmp_zip) as zf:
-            zf.extractall(tmp_dir)
-        inner = next(tmp_dir.iterdir())  # repo-<sha>/ folder
-        if not inner.is_dir():
-            return {"ok": False, "message": "Update archive had an unexpected layout."}
+        say("Validating release archive…")
+        stage.mkdir()
+        with zipfile.ZipFile(archive) as zf:
+            infos = [i for i in zf.infolist() if not i.is_dir()]
+            if len(infos) > 5000:
+                raise ValueError("Release archive contains too many files.")
+            uncompressed = sum(i.file_size for i in infos)
+            if uncompressed > 250 * 1024 * 1024:
+                raise ValueError("Release archive expands beyond the 250 MB safety limit.")
+            root_names = set()
+            for info in infos:
+                name = info.filename.replace("\\", "/")
+                parts = PurePosixPath(name).parts
+                if (not parts or name.startswith("/") or
+                    any(part in ("", ".", "..") for part in parts) or
+                    (len(parts[0]) > 0 and ":" in parts[0])):
+                    raise ValueError("Release archive contains an unsafe file path.")
+                mode = (info.external_attr >> 16) & 0o170000
+                if mode == 0o120000:
+                    raise ValueError("Release archive contains an unsupported symbolic link.")
+                root_names.add(parts[0])
+            if len(root_names) != 1:
+                raise ValueError("Release archive has an unexpected directory layout.")
+            zf.extractall(stage)
 
-        say("Installing files…")
-        installed = 0
-        for src in inner.rglob("*"):
-            rel = src.relative_to(inner)
-            if _preserve(str(rel)):
+        roots = [p for p in stage.iterdir() if p.is_dir()]
+        if len(roots) != 1:
+            raise ValueError("Release archive has an unexpected directory layout.")
+        source = roots[0]
+        version_file = source / "VERSION"
+        if not version_file.is_file():
+            raise ValueError("Release archive is missing VERSION.")
+        archive_version = version_file.read_text(encoding="utf-8").strip()
+        if _parse(archive_version) != _parse(latest):
+            raise ValueError(
+                f"Release version mismatch: expected {latest}, archive contains {archive_version}.")
+
+        files = []
+        for src in source.rglob("*"):
+            if not src.is_file():
                 continue
-            if src.is_dir():
+            rel = src.relative_to(source)
+            if _preserve(rel.as_posix()):
                 continue
+            files.append((src, rel))
+        if not files:
+            raise ValueError("Release archive contains no installable files.")
+
+        say("Staging release files…")
+        backup.mkdir()
+        staged = []
+        for src, rel in files:
+            target = stage / "ready" / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src, target)
+            staged.append((target, rel))
+
+        say("Installing release…")
+        for src, rel in staged:
             dest = APP_ROOT / rel
             dest.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(src, dest)
-            installed += 1
+            saved = None
+            if dest.exists():
+                saved = backup / rel
+                saved.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(dest, saved)
+            try:
+                os.replace(src, dest)
+            except Exception:
+                if saved and saved.exists():
+                    shutil.copy2(saved, dest)
+                raise
+            replaced.append((dest, saved))
 
-        # keep the local VERSION authoritative-check simple: it was just
-        # overwritten by the download; verify it
-        new_ver = current_version()
-        shutil.rmtree(tmp_dir, ignore_errors=True)
-        tmp_zip.unlink(missing_ok=True)
         return {"ok": True,
-                "message": f"Updated to v{new_ver} ({installed} files). "
-                           f"Restart to finish."}
+                "message": f"Updated to v{archive_version} ({len(replaced)} files). Restart to finish."}
     except Exception as e:
-        return {"ok": False, "message": f"Update failed: {e}"}
+        rollback_errors = []
+        for dest, saved in reversed(replaced):
+            try:
+                if saved and saved.exists():
+                    shutil.copy2(saved, dest)
+                elif dest.exists():
+                    dest.unlink()
+            except OSError as rollback_error:
+                rollback_errors.append(str(rollback_error))
+        suffix = (" Rollback was incomplete: " + "; ".join(rollback_errors[:3])
+                  if rollback_errors else " Previous files were restored.")
+        return {"ok": False, "message": f"Update failed: {e}.{suffix}"}
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
 
 
 def restart_app() -> None:
