@@ -1,8 +1,8 @@
 """Sightware GUI — GitHub update checker & self-updater (Redesign Prototype).
 
-Updates are available only from published GitHub releases. The selected release
-archive is staged and version-checked before installation; existing files are
-backed up so a failed replacement can be rolled back.
+Updates use a published GitHub release when available, otherwise a specific
+commit from the main branch. The archive is staged and version-checked before
+installation; existing files are backed up so a failed replacement can roll back.
 
 Purely opt-in: nothing runs unless the user asks for it (or enabled the
 "Automatic updates" setting).
@@ -51,10 +51,16 @@ def _remote_version(repo: str | None = None, timeout: float = 6.0) -> str | None
     resp = requests.get(
         f"https://api.github.com/repos/{repo}/releases/latest",
         timeout=timeout, headers={"Accept": "application/vnd.github+json"})
-    if not resp.ok:
-        return None
-    tag = (resp.json() or {}).get("tag_name") or ""
-    return tag.lstrip("vV").strip() or None
+    if resp.ok:
+        tag = (resp.json() or {}).get("tag_name") or ""
+        if tag.strip("vV "):
+            return tag.lstrip("vV").strip()
+    # No published release yet: use the repository's VERSION file. The
+    # installer resolves main to a commit SHA before downloading its archive.
+    version_resp = requests.get(
+        f"https://raw.githubusercontent.com/{repo}/main/VERSION",
+        timeout=timeout)
+    return version_resp.text.strip() if version_resp.ok else None
 
 def check_for_update(repo: str | None = None, timeout: float = 6.0) -> dict:
     """Return update status for the configured or explicitly supplied repo."""
@@ -123,15 +129,35 @@ def perform_update(latest: str | None = None, log=None) -> dict:
         release_resp = requests.get(
             f"https://api.github.com/repos/{repo}/releases/latest",
             timeout=15, headers={"Accept": "application/vnd.github+json"})
-        release_resp.raise_for_status()
-        release = release_resp.json() or {}
-        release_tag = str(release.get("tag_name") or "")
-        if _parse(release_tag.lstrip("vV")) != _parse(latest):
-            raise ValueError("The published release changed since the update check. Check again.")
-        url = release.get("zipball_url")
-        if not isinstance(url, str) or not url.startswith("https://api.github.com/"):
-            raise ValueError("GitHub did not provide a trusted release archive URL.")
-        say(f"Downloading release {release_tag}…")
+        url = None
+        release_tag = ""
+        if release_resp.ok:
+            release = release_resp.json() or {}
+            release_tag = str(release.get("tag_name") or "")
+            if _parse(release_tag.lstrip("vV")) == _parse(latest):
+                candidate = release.get("zipball_url")
+                if isinstance(candidate, str) and candidate.startswith("https://api.github.com/"):
+                    url = candidate
+
+        if url:
+            say(f"Downloading release {release_tag}…")
+        else:
+            say("Resolving main branch to an exact commit…")
+            commit_resp = requests.get(
+                f"https://api.github.com/repos/{repo}/commits/main",
+                timeout=15, headers={"Accept": "application/vnd.github+json"})
+            commit_resp.raise_for_status()
+            commit_sha = str((commit_resp.json() or {}).get("sha") or "")
+            if not re.fullmatch(r"[0-9a-fA-F]{40}", commit_sha):
+                raise ValueError("GitHub returned an invalid commit identifier.")
+            pinned_version = requests.get(
+                f"https://raw.githubusercontent.com/{repo}/{commit_sha}/VERSION",
+                timeout=15)
+            pinned_version.raise_for_status()
+            if _parse(pinned_version.text.strip()) != _parse(latest):
+                raise ValueError("The main branch changed since the update check. Check again.")
+            url = f"https://api.github.com/repos/{repo}/zipball/{commit_sha}"
+            say(f"Downloading commit {commit_sha[:12]}…")
         with requests.get(url, timeout=60, stream=True) as resp:
             resp.raise_for_status()
             total = 0
