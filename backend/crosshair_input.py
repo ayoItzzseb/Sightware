@@ -121,18 +121,25 @@ class GlobalInput:
     # lifecycle ------------------------------------------------------------
 
     def start(self) -> None:
-        if self._thread is None:
-            self._stop.clear()
-            self._thread = threading.Thread(target=self._loop, name="sightware-crosshair-input",
-                                            daemon=True)
-            self._thread.start()
+        # Never create a second poller while an earlier one is still draining.
+        if self._thread is not None and self._thread.is_alive():
+            return
+        self._stop.clear()
+        self._thread = threading.Thread(
+            target=self._loop, name="sightware-crosshair-input", daemon=True)
+        self._thread.start()
 
     def stop(self) -> None:
         self._stop.set()
         t = self._thread
         if t is not None and t is not threading.current_thread():
-            t.join(timeout=1.0)
-        self._thread = None  # lets a later start() actually resume polling
+            t.join(timeout=2.0)
+        # Keep the reference if the worker has not exited yet. start() will
+        # refuse to duplicate it and can be called again once it has drained.
+        if t is not None and not t.is_alive():
+            self._thread = None
+        self._down.clear()
+        self._pad_down.clear()
 
     def begin_capture(self) -> None:
         self._capturing = True
