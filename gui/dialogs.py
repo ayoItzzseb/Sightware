@@ -421,6 +421,8 @@ class SettingsDialog(_Dialog):
             for _info, rel in entries:
                 staged = stage_root.joinpath(*rel.parts)
                 dest = DATA_DIR.joinpath(*rel.parts)
+                if not dest.parent.resolve().is_relative_to(data_root):
+                    raise ValueError("A restore path resolves outside the data folder.")
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 if not dest.resolve().is_relative_to(data_root):
                     raise ValueError("A restore path resolves outside the data folder.")
