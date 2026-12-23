@@ -21,6 +21,7 @@ from vconstants import GAMEMODES, map_name_from_path
 
 _SESSIONS: list["requests.Session"] = []
 _SESSIONS_LOCK = threading.Lock()
+OFFICIAL_OVERVIEW_BUDGET_S = 35.0
 
 def _borrow_session() -> "requests.Session":
     with _SESSIONS_LOCK:
@@ -539,9 +540,13 @@ class RiotClient:
         return None
 
     def _official_overview(self, puuid: str) -> dict | None:
+        deadline = time.monotonic() + OFFICIAL_OVERVIEW_BUDGET_S
         base = f"https://{self.region}.api.riotgames.com"
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return None
         ml = pooled_request("GET", f"{base}/val/match/v1/matchlists/by-puuid/{puuid}",
-                            headers=self._official_headers(), timeout=10)
+                            headers=self._official_headers(), timeout=min(10, remaining))
         if ml.status_code == 403:
             _log("val-match-v1 not authorized on this key (needs production access)")
             return None
@@ -549,8 +554,12 @@ class RiotClient:
         history = ml.json().get("history", [])[:20]
         matches = []
         for h in history:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                _log("Official match overview stopped at its overall time budget")
+                break
             md = pooled_request("GET", f"{base}/val/match/v1/matches/{h['matchId']}",
-                                headers=self._official_headers(), timeout=10)
+                                headers=self._official_headers(), timeout=min(10, remaining))
             if not md.ok:
                 continue
             norm = self._normalize_match(md.json(), puuid)

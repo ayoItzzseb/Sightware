@@ -25,7 +25,9 @@ class DisplayTab(tk.Frame):
         super().__init__(master, bg=BG)
         self.app = app
         self._favorites = self._load_favorites()
-        self._pending_mode = None          # (mode, device, deadline_job) while revert counts down
+        self._pending_mode = None
+        self._pending_device = None
+        self._pending_previous_mode = None
         self._dvc = None
         self._dvc_error = None
         self._sat = None
@@ -536,6 +538,7 @@ class DisplayTab(tk.Frame):
         info = next((i for i in self.display.devices if i.get("label") == label), None)
         if not info:
             return
+        self._cancel_revert(show=False)
         try:
             self.display.select_device(info["name"])
         except Exception as exc:
@@ -549,7 +552,6 @@ class DisplayTab(tk.Frame):
                 self._init_dvc_ui(reset=True)
         self._fill_modes()
         self._update_chips()
-        self._cancel_revert(show=False)
 
     def _update_chips(self):
         d = self.display
@@ -637,6 +639,8 @@ class DisplayTab(tk.Frame):
         if mode == self.display.current:
             self.mode_status.configure(text="That mode is already active.", fg=TEXT_DIM)
             return
+        previous_mode = self.display.current
+        target_device = self.display.device
         try:
             result = self.display.set_mode(mode, test=True)
             if result != deng.DISP_CHANGE_SUCCESSFUL:
@@ -652,11 +656,13 @@ class DisplayTab(tk.Frame):
         self.display.refresh(self.display.device)
         self._fill_modes()
         self._update_chips()
-        self._start_revert_countdown(mode)
+        self._start_revert_countdown(mode, previous_mode, target_device)
 
-    def _start_revert_countdown(self, mode):
+    def _start_revert_countdown(self, mode, previous_mode=None, device=None):
         """Confirm-within-15s flow: keep the change, or revert automatically."""
         self._pending_mode = mode
+        self._pending_device = device or self.display.device
+        self._pending_previous_mode = previous_mode or self.display.current
         self._countdown = REVERT_SECONDS
         self.keep_btn.configure(state="normal", command=self._cancel_revert)
         self._revert_tick()
@@ -676,32 +682,40 @@ class DisplayTab(tk.Frame):
     def _auto_revert(self):
         """Windows-style safety: undo the mode change the user never confirmed."""
         mode = self._pending_mode
+        device = self._pending_device
+        previous_mode = self._pending_previous_mode
         self._pending_mode = None
+        self._pending_device = None
+        self._pending_previous_mode = None
+        self._revert_job = None
         self.keep_btn.configure(state="disabled")
         try:
-            device = self.display.device
-            original = self.display.original_modes.get(device)
-            vib_error = None
-            if original:
-                result = self.display.set_mode(original)
+            if device and previous_mode:
+                result = self.display.set_mode(previous_mode, device_name=device)
+                if result != deng.DISP_CHANGE_SUCCESSFUL:
+                    raise OSError("Windows rejected the automatic display-mode revert.")
                 self.display.refresh(device)
+                selected = next((i for i in self.display.devices
+                                 if i.get("name") == device), None)
+                if selected:
+                    self.device_cb.set(selected.get("label", ""))
                 self._fill_modes()
                 self._update_chips()
-            if isinstance(self._dvc, deng.NvidiaDVC) and self._dvc.modified:
-                try:
-                    self._dvc.restore()
-                    self._init_dvc_ui(reset=True)
-                except Exception as exc:
-                    vib_error = exc
         except Exception as exc:
             self.mode_status.configure(text=f"Automatic revert failed: {exc}", fg=RED_SOFT)
             return
-        self.mode_status.configure(text="Reverted — the mode change was not confirmed.",
+        self.mode_status.configure(text=(f"Reverted {deng.mode_label(mode)} — "
+                                         "the mode change was not confirmed."),
                                    fg=TEXT_DIM)
 
     def _cancel_revert(self, show=True):
         mode = self._pending_mode
+        if mode and not show:
+            self._auto_revert()
+            return
         self._pending_mode = None
+        self._pending_device = None
+        self._pending_previous_mode = None
         if getattr(self, "_revert_job", None):
             try:
                 self.after_cancel(self._revert_job)
@@ -911,20 +925,32 @@ class DisplayTab(tk.Frame):
         device = profile.get("monitor_device")
         try:
             if device and device != self.display.device:
-                self.display.select_device(device)
+                info = next((item for item in self.display.devices
+                             if item.get("name") == device), None)
+                if info is None:
+                    raise OSError("The profile's display is no longer attached.")
+                self.device_cb.set(info.get("label", ""))
                 self._on_device_selected()
+                if self.display.device != device:
+                    return
         except Exception as exc:
-            errors.append(str(exc))
+            messagebox.showerror("Sightware", f"Profile was not applied: {exc}")
+            return
         res = profile.get("resolution")
         if isinstance(res, list) and len(res) >= 2:
             try:
                 mode = tuple(res[:3]) if len(res) >= 3 else (res[0], res[1], 0)
+                previous_mode = self.display.current
+                target_device = self.display.device
                 if self.display.set_mode(mode, test=True) == deng.DISP_CHANGE_SUCCESSFUL:
-                    self.display.set_mode(mode)
-                    self.display.refresh(self.display.device)
-                    self._fill_modes()
-                    self._update_chips()
-                    self._start_revert_countdown(mode)
+                    result = self.display.set_mode(mode)
+                    if result != deng.DISP_CHANGE_SUCCESSFUL:
+                        errors.append("Windows could not apply the profile's resolution.")
+                    else:
+                        self.display.refresh(self.display.device)
+                        self._fill_modes()
+                        self._update_chips()
+                        self._start_revert_countdown(mode, previous_mode, target_device)
                 else:
                     errors.append("Windows rejected the profile's resolution.")
             except Exception as exc:
@@ -976,8 +1002,20 @@ class DisplayTab(tk.Frame):
     def _restore_all(self):
         errors = []
         self._cancel_revert(show=False)
+        for device in list(getattr(self.display, "changed_modes", set())):
+            original = self.display.original_modes.get(device)
+            if not original:
+                continue
+            try:
+                result = self.display.set_mode(original, device_name=device)
+                if result != deng.DISP_CHANGE_SUCCESSFUL:
+                    errors.append(f"{device}: Windows rejected the original mode.")
+            except Exception as exc:
+                errors.append(f"{device}: {exc}")
         try:
-            self._restore_mode()
+            self.display.refresh(self.display.device)
+            self._fill_modes()
+            self._update_chips()
         except Exception as exc:
             errors.append(str(exc))
         if isinstance(self._dvc, deng.NvidiaDVC):

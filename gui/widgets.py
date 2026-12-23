@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import struct
 import threading
+import time
 from urllib.parse import urlsplit
 from collections import OrderedDict
 from pathlib import Path
@@ -1051,6 +1052,9 @@ class ImageCache:
     """
 
     MAX_MEM = 350
+    MAX_FAILURES = 512
+    RETRY_BASE_S = 5.0
+    RETRY_MAX_S = 300.0
 
     def __init__(self, root, cache_dir, load_art_fn, post_fn=None):
         self.root = root
@@ -1061,6 +1065,7 @@ class ImageCache:
         self._mem: OrderedDict[str, tk.PhotoImage] = OrderedDict()
         self._inflight: set[str] = set()
         self._subscribers: dict[str, list] = {}
+        self._failures: OrderedDict[str, tuple[int, float]] = OrderedDict()
         self._lock = threading.Lock()
         try:
             self.cache_dir.mkdir(parents=True, exist_ok=True)
@@ -1090,6 +1095,12 @@ class ImageCache:
             if hit:
                 self._mem.move_to_end(key)
                 return hit
+            failure = self._failures.get(url)
+            if url in self._inflight:
+                return None
+            if failure and time.monotonic() < failure[1]:
+                self._failures.move_to_end(url)
+                return None
         # try disk cache on the UI thread (fast, local file)
         path = self.cache_dir / (hashlib.sha256(url.encode()).hexdigest()[:24] + ".png")
         if path.is_file():
@@ -1180,6 +1191,13 @@ class ImageCache:
         except Exception:
             with self._lock:
                 self._inflight.discard(url)
+                attempts = self._failures.get(url, (0, 0.0))[0] + 1
+                delay = min(self.RETRY_MAX_S,
+                            self.RETRY_BASE_S * (2 ** min(attempts - 1, 10)))
+                self._failures[url] = (attempts, time.monotonic() + delay)
+                self._failures.move_to_end(url)
+                while len(self._failures) > self.MAX_FAILURES:
+                    self._failures.popitem(last=False)
                 # drop queued callbacks: the next refresh re-registers, and
                 # keeping them grew the list unboundedly for URLs that
                 # never resolve
@@ -1187,6 +1205,7 @@ class ImageCache:
             return
         with self._lock:
             self._inflight.discard(url)
+            self._failures.pop(url, None)
             subs = self._subscribers.pop(url, [])
         self._post(lambda: self._notify(url, path, subs))
 
