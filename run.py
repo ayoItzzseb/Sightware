@@ -72,7 +72,7 @@ def _single_instance() -> None:
         k32.CreateMutexW.argtypes = (wintypes.LPVOID, wintypes.BOOL,
                                      wintypes.LPCWSTR)
         k32.CreateMutexW(None, False, "SightwareGuiSingleInstanceMutex")
-        if k32.GetLastError() == 183:  # ERROR_ALREADY_EXISTS
+        if ctypes.get_last_error() == 183:  # ERROR_ALREADY_EXISTS
             print("Sightware is already running.", flush=True)
             sys.exit(0)
     except Exception:
