@@ -169,6 +169,15 @@ def _run(run_id: int) -> None:
 
 def start() -> None:
     global _THREAD, _RUN_ID
+    # If a stop was just requested, let that worker finish before creating its
+    # replacement. This avoids an off→on toggle being lost during a slow poll.
+    with _LIFECYCLE_LOCK:
+        previous = _THREAD
+        if previous is not None and previous.is_alive() and not _STOP.is_set():
+            return
+    if previous is not None and previous.is_alive():
+        previous.join(timeout=15.0)
+
     with _LIFECYCLE_LOCK:
         if _THREAD is not None and _THREAD.is_alive():
             return
