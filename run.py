@@ -17,21 +17,23 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 
-# native crashes (segfaults in extensions, etc.) normally vanish under
-# pythonw — dump them to a file so they can actually be diagnosed
-import faulthandler
-try:
-    _crash_log = open(os.path.join(ROOT, ".sightware", "crash.log"),
-                      "ab")
-    faulthandler.enable(_crash_log)
-except Exception:
-    pass
 if getattr(sys, "frozen", False):
     # PyInstaller build: keep data & logs next to the exe, not in the
     # ephemeral _MEIPASS bundle dir.
     ROOT = Path(sys.executable).resolve().parent
     os.environ.setdefault("VALTIX_DATA_DIR", str(ROOT / "data"))
     os.environ.setdefault("SIGHTWARE_LOG_DIR", str(ROOT / "logs"))
+
+# Native crashes normally disappear under pythonw. Create the log directory
+# first, and resolve it after the frozen/source paths have been selected.
+import faulthandler
+try:
+    _log_root = Path(os.environ.get("SIGHTWARE_LOG_DIR", str(ROOT / ".sightware")))
+    _log_root.mkdir(parents=True, exist_ok=True)
+    _crash_log = open(_log_root / "crash.log", "ab")
+    faulthandler.enable(_crash_log)
+except OSError:
+    pass
 BACKEND = ROOT / "backend"
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(BACKEND))
