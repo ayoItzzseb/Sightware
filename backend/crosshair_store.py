@@ -431,7 +431,7 @@ def import_pack(src_path: str) -> dict:
                     # Reject unreasonable nesting/complexity before saving.
                     if len(data) > max_json:
                         raise ValueError(f"{filename} is too large.")
-                elif not data.startswith(b"\\x89PNG\\r\\n\\x1a\\n"):
+                elif not data.startswith(b"\x89PNG\r\n\x1a\n"):
                     raise ValueError(f"{filename} is not a valid PNG file.")
                 pending.append((dest_dir, final_name, data, kind))
 
