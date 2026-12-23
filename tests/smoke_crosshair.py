@@ -19,12 +19,17 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "backend"))
 
 os.environ["VALTIX_QUIET"] = "1"
+os.environ["DATA_SOURCE"] = "demo"
 
 # Keep smoke-test writes away from the real user profile. The temporary
 # directory is removed automatically when the test process exits.
 _TEST_DATA = tempfile.TemporaryDirectory(prefix="sightware-smoke-")
 atexit.register(_TEST_DATA.cleanup)
 os.environ["VALTIX_DATA_DIR"] = _TEST_DATA.name
+Path(_TEST_DATA.name, "settings.json").write_text(
+    '{"assistantEnabled": false, "assistantAutoStart": false, '
+    '"localHistoryEnabled": false, "autoUpdates": false}',
+    encoding="utf-8")
 
 FAILURES: list[str] = []
 
