@@ -14,6 +14,7 @@ import ctypes
 import json
 import os
 import platform
+import tempfile
 import threading
 import time
 from ctypes import wintypes
@@ -590,11 +591,23 @@ def read_profiles() -> dict:
 
 
 def _write_profiles_raw(profiles: dict) -> None:
+    """Durably replace display profiles without leaving partial JSON behind."""
     path = Path(_PROFILES)
     path.parent.mkdir(parents=True, exist_ok=True)
-    temp = path.with_suffix(".tmp")
-    temp.write_text(json.dumps(profiles, indent=2), encoding="utf-8")
-    temp.replace(path)
+    fd, temp = tempfile.mkstemp(
+        dir=str(path.parent), prefix=".display-profiles-", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            json.dump(profiles, fh, indent=2)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(temp, path)
+    finally:
+        if os.path.exists(temp):
+            try:
+                os.remove(temp)
+            except OSError:
+                pass
 
 
 def write_profiles(profiles: dict) -> None:
