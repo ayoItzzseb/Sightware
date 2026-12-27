@@ -13,6 +13,7 @@ import json
 import os
 import re
 import shutil
+import tempfile
 import threading
 
 _LOCK = threading.RLock()
@@ -144,11 +145,22 @@ def _merge(data: dict, defaults: dict) -> dict:
 
 
 def _write(path: str, data: dict) -> None:
+    """Durably replace a JSON store without exposing a partial write."""
     with _LOCK:
-        tmp = path + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(data, f, indent=2)
-        os.replace(tmp, path)
+        fd, tmp = tempfile.mkstemp(
+            dir=os.path.dirname(path), prefix=".crosshair-store-", suffix=".tmp")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                json.dump(data, fh, indent=2)
+                fh.flush()
+                os.fsync(fh.fileno())
+            os.replace(tmp, path)
+        finally:
+            if os.path.exists(tmp):
+                try:
+                    os.remove(tmp)
+                except OSError:
+                    pass
 
 
 # ── active crosshair ───────────────────────────────────────────
