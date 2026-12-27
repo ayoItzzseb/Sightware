@@ -432,6 +432,38 @@ def check_cancelled_core_job_cleanup() -> None:
         active.result(timeout=3)
 
 
+def check_encounter_backfill_backoff() -> None:
+    from gui.core import AppCore
+    import live_match
+
+    owner = "regression-encounter-backfill"
+    calls = {"count": 0}
+
+    class FailedCareer:
+        def __init__(self, _auth):
+            self.self_puuid = owner
+        def player_career(self, _owner, count=20):
+            calls["count"] += 1
+            raise RuntimeError("simulated temporary Riot failure")
+
+    core = object.__new__(AppCore)
+    core._encounter_backfill_at = {}
+    core._live_enabled = lambda: True
+    core._history_enabled = lambda: True
+    core._new_auth = lambda: object()
+    original_live_match = live_match.LiveMatch
+    try:
+        live_match.LiveMatch = FailedCareer
+        core._refresh_encounter_history(owner)
+        first_stamp = core._encounter_backfill_at.get(owner)
+        core._refresh_encounter_history(owner)
+    finally:
+        live_match.LiveMatch = original_live_match
+    check("failed encounter backfill does not immediately retry",
+          calls["count"] == 1 and first_stamp is not None
+          and time.time() - first_stamp < 5)
+
+
 def check_history_enrichment_backoff() -> None:
     from types import SimpleNamespace
     import history
@@ -463,6 +495,7 @@ def main() -> None:
     check_ui_navigation_helpers()
     check_image_cache_resource_limits()
     check_cancelled_core_job_cleanup()
+    check_encounter_backfill_backoff()
     check_history_enrichment_backoff()
     check_atomic_json_writes()
     check_architecture_helpers()
