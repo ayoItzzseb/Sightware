@@ -9,6 +9,7 @@ import json
 import os
 import tempfile
 import threading
+import time
 from pathlib import Path
 
 from sightwarelog import get_logger
@@ -52,7 +53,7 @@ def _read(path: Path) -> dict[str, str]:
         _LOG.exception("Could not read encounter notes from %s", path)
         try:
             path.replace(path.with_name(
-                path.name + f".unreadable-{__import__('time').time_ns()}"))
+                path.name + f".unreadable-{time.time_ns()}"))
         except OSError:
             _LOG.exception("Could not preserve unreadable encounter notes")
         return {}
