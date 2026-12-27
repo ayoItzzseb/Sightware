@@ -461,8 +461,11 @@ class AppCore:
                     with self._jobs_lock:
                         self._encounter_jobs.discard(owner)
 
-            if should_start:
-                self._submit_background(refresh_encounters)
+            if should_start and self._submit_background(refresh_encounters) is None:
+                # A concurrent shutdown can reject the submission after the
+                # job key was reserved. Release it so a later start can retry.
+                with self._jobs_lock:
+                    self._encounter_jobs.discard(owner)
         scope = "all" if scope == "all" else "current"
         players = (encounter_log.get_all_accounts(owner) if scope == "all"
                    else encounter_log.get_all(owner))
@@ -523,7 +526,9 @@ class AppCore:
                             finally:
                                 with self._history_jobs_lock:
                                     self._history_jobs.discard(puuid)
-                        self._submit_background(refresh_history)
+                        if self._submit_background(refresh_history) is None:
+                            with self._history_jobs_lock:
+                                self._history_jobs.discard(puuid)
             except Exception:
                 LOG.exception("rr history refresh failed")
         return history.payload(puuid, timezone_name)
@@ -570,8 +575,9 @@ class AppCore:
                     with self._performance_lock:
                         self._performance_jobs.discard(owner)
 
-            if start_refresh:
-                self._submit_background(refresh_account)
+            if start_refresh and self._submit_background(refresh_account) is None:
+                with self._performance_lock:
+                    self._performance_jobs.discard(owner)
         payload = history.payload(owner, timezone_name)
         if owner and owner == current:
             session_tracker.ensure_active(owner, payload.get("summary", {}))
