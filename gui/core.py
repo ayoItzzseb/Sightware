@@ -15,6 +15,7 @@ import os
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
+from ttl_cache import TTLCache
 
 import assistant
 import encounter_log
@@ -44,7 +45,7 @@ class AppCore:
 
     def __init__(self) -> None:
         self.client = RiotClient()
-        self._cache: dict[str, tuple[float, dict]] = {}
+        self._cache = TTLCache(default_ttl=_CACHE_TTL, max_entries=128)
         self._last_good: dict = {"board": None, "at": 0.0, "notReady": False}
         self._build_lock = threading.Lock()
         self._sample_ids: set[str] = set()
@@ -620,10 +621,9 @@ class AppCore:
         puuid = puuid.strip()
         if not puuid:
             return {"error": "puuid required"}
-        now = time.time()
         cached = self._cache.get(f"profile:{puuid}")
-        if cached and now - cached[0] < _CACHE_TTL:
-            return cached[1]
+        if cached is not None:
+            return cached
         data = None
         if self._live_enabled():
             try:
@@ -638,7 +638,7 @@ class AppCore:
             if not self._sample_ok(puuid, demo):
                 return {"error": "Couldn't load this player's match history from Riot."}
             data = self._remember_sample(sample_match.career(puuid))
-        self._cache[f"profile:{puuid}"] = (now, data)
+        self._cache.set(f"profile:{puuid}", data)
         return data
 
     def match_detail(self, match_id: str, subject: str | None = None,
@@ -667,16 +667,15 @@ class AppCore:
         puuid = puuid.strip()
         if not puuid or len(puuid) < 6:
             return {"error": "A valid PUUID (or Riot identifier) is required."}
-        now = time.time()
         cached = self._cache.get(puuid)
-        if cached and now - cached[0] < _CACHE_TTL:
-            return cached[1]
+        if cached is not None:
+            return cached
         try:
             payload = self.build_player_payload(puuid)
         except Exception as e:
             LOG.exception("player payload failed")
             return {"error": f"Failed to build player profile: {e}"}
-        self._cache[puuid] = (now, payload)
+        self._cache.set(puuid, payload)
         return payload
 
     def set_match_meta(self, match_id: str, body: dict) -> dict:
