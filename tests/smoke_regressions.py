@@ -355,8 +355,88 @@ def check_ui_navigation_helpers() -> None:
           and not valid_window_geometry("not-a-geometry"))
 
 
+def check_image_cache_resource_limits() -> None:
+    from gui.widgets import ImageCache
+
+    with tempfile.TemporaryDirectory(prefix="sightware-image-cache-") as cache_dir:
+        cache = ImageCache(object(), cache_dir, load_art_fn=lambda: True)
+        started = threading.Event()
+        release = threading.Event()
+        active_lock = threading.Lock()
+        active = 0
+        peak_active = 0
+
+        def blocked_download(url, _path):
+            nonlocal active, peak_active
+            with active_lock:
+                active += 1
+                peak_active = max(peak_active, active)
+            started.set()
+            try:
+                release.wait(5)
+            finally:
+                with active_lock:
+                    active -= 1
+                with cache._lock:
+                    cache._inflight.discard(url)
+
+        cache._download = blocked_download
+        urls = [
+            f"https://media.valorant-api.com/agents/{index:032x}/displayicon.png"
+            for index in range(cache.MAX_PENDING_DOWNLOADS + 6)
+        ]
+        for url in urls:
+            cache.get(url)
+        check("image cache download workers are bounded",
+              started.wait(2)
+              and cache.diagnostics()["download_workers"] == 3)
+        check("image cache pending work has a fixed upper bound",
+              cache.diagnostics()["inflight_downloads"]
+              == cache.MAX_PENDING_DOWNLOADS == 24)
+        release.set()
+        deadline = time.monotonic() + 6
+        while cache.diagnostics()["inflight_downloads"] and time.monotonic() < deadline:
+            time.sleep(0.02)
+        check("image cache never exceeds its worker limit",
+              peak_active <= cache.MAX_DOWNLOAD_WORKERS)
+        check("image cache drains accepted work",
+              cache.diagnostics()["inflight_downloads"] == 0)
+        cache.shutdown()
+        check("image cache rejects work after shutdown",
+              cache.diagnostics()["closed"] and cache.get(urls[0]) is None)
+
+
+def check_history_enrichment_backoff() -> None:
+    from types import SimpleNamespace
+    import history
+
+    puuid = "regression-enrichment-backoff"
+    history._enrich_at.pop(puuid, None)
+    history.record({"matchId": "enrich-fail-1", "ts": int(time.time()),
+                    "map": "Ascent"}, puuid=puuid, source="backfill")
+
+    class Auth:
+        calls = 0
+        def pd_get(self, _endpoint):
+            self.calls += 1
+            return {}
+
+    auth = Auth()
+    live = SimpleNamespace(auth=auth, _career_match=lambda *_args: None)
+    history.enrich(live, puuid, limit=1)
+    first_calls = auth.calls
+    first_stamp = history._enrich_at.get(puuid)
+    history.enrich(live, puuid, limit=1)
+    check("failed history enrichment receives a retry backoff",
+          first_calls == 1 and auth.calls == 1
+          and first_stamp is not None
+          and time.time() - first_stamp < 5)
+
+
 def main() -> None:
     check_ui_navigation_helpers()
+    check_image_cache_resource_limits()
+    check_history_enrichment_backoff()
     check_atomic_json_writes()
     check_architecture_helpers()
     check_future_store("history", "rr_history.json", 99)
