@@ -285,17 +285,19 @@ class SightwareApp(tk.Tk):
                         dlg.destroy()
                         a_cmd()
                         return
-        def focus_results():
+        def focus_results(last: bool = False):
             if lb.size():
-                if not lb.curselection():
-                    lb.selection_set(0)
-                    lb.activate(0)
+                target = lb.size() - 1 if last else 0
+                lb.selection_clear(0, "end")
+                lb.selection_set(target)
+                lb.activate(target)
+                lb.see(target)
                 lb.focus_set()
             return "break"
 
         ent.bind("<Return>", run)
         ent.bind("<Down>", lambda _e: focus_results())
-        ent.bind("<Up>", lambda _e: move(-1))
+        ent.bind("<Up>", lambda _e: focus_results(last=True))
         lb.bind("<Return>", run)
         lb.bind("<Double-Button-1>", run)
         lb.bind("<Down>", lambda _e: move(1))
