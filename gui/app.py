@@ -20,7 +20,7 @@ from .widgets import AccentRule, GradientFrame, Pill, Toast
 from .core import AppCore, LOG
 from .queue_monitor import QueueMonitor
 from .task_runner import TaskRunner
-from .navigation import move_selection
+from .navigation import move_selection, valid_window_geometry
 from .widgets import ImageCache
 from .tabs.live_tab import LiveTab
 from .tabs.performance_tab import PerformanceTab
@@ -67,12 +67,22 @@ class SightwareApp(tk.Tk):
         super().__init__()
         self.title("Sightware")
         self.configure(background=BG)
-        self.minsize(1080, 660)
-        # always start maximized for the full dashboard experience
-        self.state("zoomed")
+        self.minsize(980, 620)
 
-        # core first: window restore and the art cache both read settings
+        # Restore the last normal window size/position, or keep the familiar
+        # maximized first-run experience. Invalid settings are ignored.
         self.core = AppCore()
+        try:
+            saved_window = self.core.all_settings()
+            saved_geometry = saved_window.get("windowGeometry")
+            if (not saved_window.get("windowMaximized", True)
+                    and valid_window_geometry(saved_geometry)):
+                self.geometry(saved_geometry)
+                self.state("normal")
+            else:
+                self.state("zoomed")
+        except Exception:
+            self.state("zoomed")
         self._fonts = apply(self)
         self._apply_window_icon()
         self._dark_title_bar()
@@ -275,8 +285,16 @@ class SightwareApp(tk.Tk):
                         dlg.destroy()
                         a_cmd()
                         return
+        def focus_results():
+            if lb.size():
+                if not lb.curselection():
+                    lb.selection_set(0)
+                    lb.activate(0)
+                lb.focus_set()
+            return "break"
+
         ent.bind("<Return>", run)
-        ent.bind("<Down>", lambda _e: (lb.focus_set(), move(1))[1])
+        ent.bind("<Down>", lambda _e: focus_results())
         ent.bind("<Up>", lambda _e: move(-1))
         lb.bind("<Return>", run)
         lb.bind("<Double-Button-1>", run)
@@ -1007,7 +1025,16 @@ class SightwareApp(tk.Tk):
         except Exception:
             pass
         try:
-            self.core.update_settings({"lastTab": self._active or ""})
+            window_state = self.state()
+            changes = {
+                "lastTab": self._active or "",
+                "windowMaximized": window_state == "zoomed",
+            }
+            if window_state == "normal":
+                geometry = self.winfo_geometry()
+                if valid_window_geometry(geometry):
+                    changes["windowGeometry"] = geometry
+            self.core.update_settings(changes)
         except Exception:
             pass
         self.core.stop_services()
