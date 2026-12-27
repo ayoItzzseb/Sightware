@@ -256,8 +256,83 @@ def check_atomic_json_writes() -> None:
             display_engine._PROFILES = previous_profiles_path
 
 
+def check_architecture_helpers() -> None:
+    import queue
+    from unittest import mock
+    from ttl_cache import TTLCache
+    from gui.task_runner import RequestGate, TaskRunner
+    import encounter_notes
+
+    cache = TTLCache(default_ttl=0.03, max_entries=2)
+    cache.set("one", {"value": 1})
+    check("TTL cache returns live values", cache.get("one") == {"value": 1})
+    cache.set("two", 2)
+    cache.set("three", 3)
+    check("TTL cache enforces its size bound",
+          cache.get("one") is None and len(cache) == 2)
+    time.sleep(0.04)
+    check("TTL cache expires entries", cache.get("two") is None)
+
+    gate = RequestGate()
+    stale = gate.next()
+    current = gate.next()
+    check("request gate rejects stale results",
+          not gate.is_current(stale) and gate.is_current(current))
+
+    posted = queue.Queue()
+    runner = TaskRunner(posted.put, workers=1, max_pending=2)
+    completed = []
+    failed = threading.Event()
+    try:
+        future = runner.submit(lambda: 42, completed.append)
+        check("task runner accepts background work", future is not None)
+        callback = posted.get(timeout=3)
+        callback()
+        check("task runner marshals successful results", completed == [42])
+
+        errors = []
+        future = runner.submit(
+            lambda: (_ for _ in ()).throw(ValueError("expected test error")),
+            lambda _value: None, errors.append)
+        check("task runner reports worker exceptions", future is not None)
+        callback = posted.get(timeout=3)
+        callback()
+        check("task runner returns errors to the UI callback",
+              len(errors) == 1 and "expected test error" in errors[0])
+    finally:
+        runner.shutdown()
+    check("task runner rejects work after shutdown",
+          runner.submit(lambda: None, lambda _value: None) is None)
+
+    original_dir, original_path = encounter_notes._DATA_DIR, encounter_notes._PATH
+    original_legacy, original_store = encounter_notes._LEGACY_PATH, dict(encounter_notes._STORE)
+    try:
+        with tempfile.TemporaryDirectory(prefix="sightware-encounter-notes-") as temp_dir:
+            encounter_notes._DATA_DIR = Path(temp_dir)
+            encounter_notes._PATH = Path(temp_dir, "encounter-notes.json")
+            encounter_notes._LEGACY_PATH = Path(temp_dir, "missing-legacy.json")
+            encounter_notes._STORE.clear()
+            check("encounter notes save and normalize keys",
+                  encounter_notes.set_note(" TEST-PUUID ", "  remember player  ")
+                  and encounter_notes.get("test-puuid") == "remember player")
+            check("encounter notes reload from persisted JSON",
+                  encounter_notes._read(encounter_notes._PATH).get("test-puuid")
+                  == "remember player")
+            with mock.patch("encounter_notes.os.replace",
+                            side_effect=OSError("simulated replace failure")):
+                saved = encounter_notes.set_note("test-puuid", "replacement")
+            check("failed encounter-note save preserves prior note",
+                  not saved and encounter_notes.get("test-puuid") == "remember player")
+    finally:
+        encounter_notes._DATA_DIR, encounter_notes._PATH = original_dir, original_path
+        encounter_notes._LEGACY_PATH = original_legacy
+        encounter_notes._STORE.clear()
+        encounter_notes._STORE.update(original_store)
+
+
 def main() -> None:
     check_atomic_json_writes()
+    check_architecture_helpers()
     check_future_store("history", "rr_history.json", 99)
     check_future_store("encounter_log", "encounters.json", 99)
     check_future_store("session_tracker", "sessions.json", 99)
