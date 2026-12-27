@@ -378,7 +378,7 @@ class SightwareApp(tk.Tk):
 
         foot = tk.Frame(self.sidebar, bg=BG_RAISED)
         foot.pack(side="bottom", fill="x", padx=16, pady=12)
-        tk.Label(foot, text="100% local — no telemetry.\nData stays on this PC.",
+        tk.Label(foot, text="No telemetry.\nPersonal data stays on this PC.",
                  bg=BG_RAISED, fg=TEXT_FAINT, font=("Segoe UI", 8),
                  justify="left", anchor="w").pack(fill="x")
 
@@ -483,7 +483,7 @@ class SightwareApp(tk.Tk):
                 self._make_nav_item(key)
         foot = tk.Frame(self.sidebar, bg=BG_RAISED)
         foot.pack(side="bottom", fill="x", padx=16, pady=12)
-        tk.Label(foot, text="100% local — no telemetry.",
+        tk.Label(foot, text="No telemetry.",
                  bg=BG_RAISED, fg=TEXT_FAINT,
                  font=("Segoe UI", 8)).pack(fill="x")
         self._refresh_nav_states()
@@ -640,15 +640,14 @@ class SightwareApp(tk.Tk):
         footer = tk.Frame(self, bg=BG_RAISED, height=24)
         footer.pack(fill="x", side="bottom")
         footer.pack_propagate(False)
-        tk.Label(footer, text="Sightware is 100% local — dashboard, settings, "
-                 "history & statistics live on this PC.", bg=BG_RAISED,
-                 fg=TEXT_FAINT, font=("Segoe UI", 8)).pack(side="left",
-                                                           padx=(14, 0))
+        tk.Label(footer, text="Local-first — personal data stays on this PC.",
+                 bg=BG_RAISED, fg=TEXT_FAINT,
+                 font=("Segoe UI", 8)).pack(side="left", padx=(14, 0))
         tk.Label(footer, text="|", bg=BG_RAISED, fg=LINE,
                  font=("Segoe UI", 8)).pack(side="left", padx=12)
-        tk.Label(footer, text="Riot communication: only your own client "
-                 "session, same as the game UI.", bg=BG_RAISED,
-                 fg=TEXT_FAINT, font=("Segoe UI", 8)).pack(side="left")
+        tk.Label(footer, text="Network: Riot APIs (if configured), game metadata & GitHub updates.",
+                 bg=BG_RAISED, fg=TEXT_FAINT,
+                 font=("Segoe UI", 8)).pack(side="left")
         tk.Label(footer, text="|", bg=BG_RAISED, fg=LINE,
                  font=("Segoe UI", 8)).pack(side="left", padx=12)
         det = tk.Label(footer, text="Privacy & policy details", bg=BG_RAISED, fg=RED_SOFT,
