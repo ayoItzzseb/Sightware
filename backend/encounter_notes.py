@@ -60,10 +60,11 @@ def _read(path: Path) -> dict[str, str]:
 
 
 def _write(notes: dict[str, str]) -> bool:
-    _DATA_DIR.mkdir(parents=True, exist_ok=True)
-    fd, temp_name = tempfile.mkstemp(
-        dir=str(_DATA_DIR), prefix=".encounter-notes-", suffix=".tmp")
+    temp_name = None
     try:
+        _DATA_DIR.mkdir(parents=True, exist_ok=True)
+        fd, temp_name = tempfile.mkstemp(
+            dir=str(_DATA_DIR), prefix=".encounter-notes-", suffix=".tmp")
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
             json.dump(notes, fh, ensure_ascii=False, indent=2)
             fh.flush()
@@ -74,7 +75,7 @@ def _write(notes: dict[str, str]) -> bool:
         _LOG.exception("Could not save encounter notes")
         return False
     finally:
-        if os.path.exists(temp_name):
+        if temp_name and os.path.exists(temp_name):
             try:
                 os.remove(temp_name)
             except OSError:
