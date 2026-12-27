@@ -98,7 +98,9 @@ class Switch(tk.Canvas):
     def __init__(self, master, *, on: bool = False, command=None, width: int = 42):
         super().__init__(master, width=width, height=22, bg=master.cget("bg")
                          if hasattr(master, "cget") else BG,
-                         highlightthickness=0, bd=0, cursor="hand2")
+                         highlightthickness=1, highlightbackground=(
+                             master.cget("bg") if hasattr(master, "cget") else BG),
+                         highlightcolor=RED, bd=0, cursor="hand2")
         self._on = bool(on)
         self._command = command
         self._sw_w = width
