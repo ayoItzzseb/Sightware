@@ -48,6 +48,10 @@ _LEVEL_MISS_TTL = 600.0
 
 _KD_FILL_LOCK = threading.Lock()
 _KD_FILLING: set[str] = set()
+# Only one scoreboard enrichment batch may run at a time. Nested per-player
+# requests already use small pools; allowing overlapping batches multiplied
+# those pools into dozens of rate-limited worker threads.
+_KD_FILL_SLOT = threading.BoundedSemaphore(1)
 
 _KD_CACHE: dict[str, tuple[tuple, tuple, int]] = {}
 _KD_CACHE_MAX = 300
@@ -813,7 +817,7 @@ class LiveMatch:
         pass
         with _KD_FILL_LOCK:
             keys = {f"{match_id}:{p}" for p in puuids} - _KD_FILLING
-            if not keys:
+            if not keys or not _KD_FILL_SLOT.acquire(blocking=False):
                 return
             _KD_FILLING.update(keys)
             puuids = [p for p in puuids if f"{match_id}:{p}" in keys]
@@ -869,16 +873,24 @@ class LiveMatch:
                         entry["kd"], entry["hs"] = kd, hs
                         entry["intel"] = intel
 
-                with ThreadPoolExecutor(max_workers=8) as ex:
+                with ThreadPoolExecutor(max_workers=min(3, len(puuids) or 1)) as ex:
                     list(ex.map(_fill_one, puuids))
-                with ThreadPoolExecutor(max_workers=4) as ex:
+                with ThreadPoolExecutor(max_workers=min(2, len(puuids) or 1)) as ex:
                     list(ex.map(_top_up, puuids))
             finally:
                 with _KD_FILL_LOCK:
                     _KD_FILLING.difference_update(keys)
+                _KD_FILL_SLOT.release()
 
-        threading.Thread(target=_run, daemon=True,
-                         name=f"kd-fill-{match_id[:8]}").start()
+        worker = threading.Thread(target=_run, daemon=True,
+                                  name=f"kd-fill-{match_id[:8]}")
+        try:
+            worker.start()
+        except RuntimeError:
+            with _KD_FILL_LOCK:
+                _KD_FILLING.difference_update(keys)
+            _KD_FILL_SLOT.release()
+            raise
 
     def build_scoreboard(self, include_stats=True) -> dict:
         presences = self._presences()
