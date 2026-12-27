@@ -66,14 +66,19 @@ jobs:
           if ($entries.Count -lt 1) {
             throw "Bundled crosshair gallery is empty"
           }
-          if (!(Test-Path (Join-Path $bundle "VERSION"))) {
+          $versionFile = Join-Path $bundle "VERSION"
+          if (!(Test-Path $versionFile)) {
             throw "PyInstaller did not bundle VERSION"
+          }
+          $version = (Get-Content $versionFile -Raw).Trim()
+          if ($version -ne "5.0.0") {
+            throw "Expected packaged Sightware version 5.0.0, found '$version'"
           }
 
       - name: Upload Windows onedir test build
         uses: actions/upload-artifact@v4
         with:
-          name: sightware-v4.2.0-windows-onedir
+          name: sightware-v5.0.0-windows-onedir
           path: dist/Sightware/
           if-no-files-found: error
           retention-days: 14
