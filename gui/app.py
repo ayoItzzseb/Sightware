@@ -20,6 +20,7 @@ from .widgets import AccentRule, GradientFrame, Pill, Toast
 from .core import AppCore, LOG
 from .queue_monitor import QueueMonitor
 from .task_runner import TaskRunner
+from .navigation import move_selection
 from .widgets import ImageCache
 from .tabs.live_tab import LiveTab
 from .tabs.performance_tab import PerformanceTab
@@ -213,26 +214,54 @@ class SightwareApp(tk.Tk):
         dlg.configure(bg=BG)
         dlg.transient(self)
         dlg.grab_set()
-        dlg.geometry(f"+{self.winfo_rootx() + 260}+{self.winfo_rooty() + 120}")
+        dlg.update_idletasks()
+        dlg_width, dlg_height = 520, 400
+        x = self.winfo_rootx() + max(20, (self.winfo_width() - dlg_width) // 2)
+        y = self.winfo_rooty() + max(40, (self.winfo_height() - dlg_height) // 3)
+        dlg.geometry(f"{dlg_width}x{dlg_height}+{x}+{y}")
+        dlg.minsize(420, 300)
         var = tk.StringVar()
         ent = tk.Entry(dlg, textvariable=var, bg=BG_RAISED, fg=TEXT,
                        insertbackground=RED, bd=0, font=("Segoe UI", 11))
         ent.pack(fill="x", padx=14, pady=(14, 8), ipady=7)
         lb = tk.Listbox(dlg, bg=BG_RAISED, fg=TEXT, bd=0, height=10,
                         highlightthickness=1, highlightbackground=LINE,
-                        selectbackground=RED, activestyle="none",
+                        highlightcolor=RED, selectbackground=RED,
+                        selectforeground="#FFFFFF", activestyle="none",
+                        exportselection=False, takefocus=1,
                         font=("Segoe UI", 10))
-        lb.pack(fill="x", padx=14, pady=(0, 14))
+        lb.pack(fill="both", expand=True, padx=14, pady=(0, 6))
+        empty = tk.Label(dlg, text="No matching commands", bg=BG,
+                         fg=TEXT_FAINT, font=("Segoe UI", 9))
+        empty.pack(anchor="w", padx=16, pady=(0, 4))
+        hint = tk.Label(dlg, text="↑ ↓ Navigate    Enter Open    Esc Close",
+                        bg=BG, fg=TEXT_FAINT, font=("Segoe UI", 8))
+        hint.pack(anchor="e", padx=16, pady=(0, 12))
 
         def render(_e=None):
-            q = var.get().casefold()
+            q = var.get().strip().casefold()
             lb.delete(0, "end")
             for label, _cmd in actions:
                 if q in label.casefold():
                     lb.insert("end", label)
             if lb.size():
                 lb.selection_set(0)
+                lb.activate(0)
+                empty.pack_forget()
+            else:
+                empty.pack(anchor="w", padx=16, pady=(0, 4), before=hint)
         var.trace_add("write", render)
+
+        def move(delta: int):
+            selection = lb.curselection()
+            current = selection[0] if selection else None
+            target = move_selection(current, lb.size(), delta)
+            if target is not None:
+                lb.selection_clear(0, "end")
+                lb.selection_set(target)
+                lb.activate(target)
+                lb.see(target)
+            return "break"
 
         def run(_e=None):
             sel = lb.curselection()
@@ -247,17 +276,14 @@ class SightwareApp(tk.Tk):
                         a_cmd()
                         return
         ent.bind("<Return>", run)
+        ent.bind("<Down>", lambda _e: (lb.focus_set(), move(1))[1])
+        ent.bind("<Up>", lambda _e: move(-1))
+        lb.bind("<Return>", run)
         lb.bind("<Double-Button-1>", run)
-        ent.bind("<Down>", lambda e: (lb.selection_clear(0, "end"),
-                                      lb.selection_set(min(lb.curselection()[0] + 1,
-                                                           lb.size() - 1)
-                                                       if lb.curselection() else 0),
-                                      "break")[2])
-        ent.bind("<Up>", lambda e: (lb.selection_clear(0, "end"),
-                                    lb.selection_set(max(lb.curselection()[0] - 1, 0)
-                                                     if lb.curselection() else 0),
-                                    "break")[2])
+        lb.bind("<Down>", lambda _e: move(1))
+        lb.bind("<Up>", lambda _e: move(-1))
         ent.bind("<Escape>", lambda e: dlg.destroy())
+        lb.bind("<Escape>", lambda e: dlg.destroy())
         render()
         ent.focus_set()
 
@@ -385,9 +411,14 @@ class SightwareApp(tk.Tk):
                 item = tk.Label(self.sidebar, text=NAV_ICONS[key],
                                 bg=BG_RAISED, fg=TEXT_DIM,
                                 font=("Segoe UI", 12), width=3,
-                                cursor="hand2", pady=6)
+                                cursor="hand2", pady=6,
+                                takefocus=1, highlightthickness=1,
+                                highlightbackground=BG_RAISED,
+                                highlightcolor=RED)
                 item.pack()
                 item.bind("<Button-1>", lambda e, k=key: self.show_tab(k))
+                item.bind("<Return>", lambda e, k=key: self.show_tab(k))
+                item.bind("<space>", lambda e, k=key: self.show_tab(k))
                 self._tooltip(item, NAV_LABELS[key])
         try:
             self.core.update_settings({"sidebarCollapsed": collapsed})
@@ -459,7 +490,9 @@ class SightwareApp(tk.Tk):
     def _make_nav_item(self, key: str) -> None:
         label = NAV_LABELS[key]
         icon = NAV_ICONS[key]
-        row = tk.Frame(self.sidebar, bg=BG_RAISED, cursor="hand2")
+        row = tk.Frame(self.sidebar, bg=BG_RAISED, cursor="hand2",
+                       takefocus=1, highlightthickness=1,
+                       highlightbackground=BG_RAISED, highlightcolor=RED)
         row.pack(fill="x", padx=10, pady=1)
         indicator = tk.Frame(row, bg=BG_RAISED, width=3)
         indicator.pack(side="left", fill="y", padx=(0, 8), pady=5)
@@ -482,6 +515,12 @@ class SightwareApp(tk.Tk):
             if self._active != key:
                 self._nav_style(r, BG_RAISED, TEXT_DIM)
 
+        row.bind("<FocusIn>", lambda _e, r=row: r.configure(
+            highlightbackground=RED))
+        row.bind("<FocusOut>", lambda _e, r=row: r.configure(
+            highlightbackground=BG_RAISED))
+        row.bind("<Return>", lambda _e, k=key: self.show_tab(k))
+        row.bind("<space>", lambda _e, k=key: self.show_tab(k))
         for w in (row, *row._labels):
             w.bind("<Enter>", hover_on)
             w.bind("<Leave>", hover_off)
