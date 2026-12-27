@@ -19,6 +19,7 @@ from .widgets import AccentRule, GradientFrame, Pill, Toast
 
 from .core import AppCore, LOG
 from .queue_monitor import QueueMonitor
+from .task_runner import TaskRunner
 from .widgets import ImageCache
 from .tabs.live_tab import LiveTab
 from .tabs.performance_tab import PerformanceTab
@@ -92,6 +93,9 @@ class SightwareApp(tk.Tk):
         self._poll_thread: threading.Thread | None = None
         self._board_sig = ""
         self._shutting = False
+        self._task_runner = TaskRunner(
+            self._post_ui, workers=4, max_pending=16,
+            is_closing=lambda: self._shutting)
         self._tab_cache: dict[str, object] = {}
         self._prev_board_state: str | None = None
         self._queue_monitor = QueueMonitor(self)
@@ -832,6 +836,7 @@ class SightwareApp(tk.Tk):
             if poll_thread is not None and poll_thread is not threading.current_thread():
                 poll_thread.join(timeout=2.0)
             self._queue_monitor.stop()
+            self._task_runner.shutdown()
             try:
                 self.crosshair_engine.stop()
             except Exception:
@@ -860,19 +865,15 @@ class SightwareApp(tk.Tk):
             except Exception:
                 pass
 
-    def run_bg(self, fn, on_done, on_error=None) -> None:
-        def work():
-            try:
-                result = fn()
-            except Exception:
-                err = traceback.format_exc(limit=3)
-                self._post_ui(lambda: (on_error(err) if on_error
-                                       else self.toast.show(
-                                           f"Error: {err.splitlines()[-1]}",
-                                           kind="error")))
-                return
-            self._post_ui(lambda: on_done(result))
-        threading.Thread(target=work, daemon=True).start()
+    def run_bg(self, fn, on_done, on_error=None):
+        """Run work on the bounded pool and marshal completion to Tk's thread."""
+        def handle_error(error: str) -> None:
+            if on_error:
+                on_error(error)
+            else:
+                last_line = error.splitlines()[-1] if error else "Background task failed"
+                self.toast.show(f"Error: {last_line}", kind="error")
+        return self._task_runner.submit(fn, on_done, handle_error)
 
     # ── actions ────────────────────────────────────────────────
     def force_refresh(self) -> None:
@@ -961,6 +962,7 @@ class SightwareApp(tk.Tk):
         if poll_thread is not None and poll_thread is not threading.current_thread():
             poll_thread.join(timeout=2.0)
         self._queue_monitor.stop()
+        self._task_runner.shutdown()
         try:
             self.crosshair_engine.stop()
         except Exception:
