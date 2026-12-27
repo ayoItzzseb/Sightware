@@ -1022,6 +1022,10 @@ class SightwareApp(tk.Tk):
         self._queue_monitor.stop()
         self._task_runner.shutdown()
         try:
+            self.art_cache.shutdown()
+        except Exception:
+            LOG.exception("image cache shutdown failed")
+        try:
             self.crosshair_engine.stop()
         except Exception:
             pass
