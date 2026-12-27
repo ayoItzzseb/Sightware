@@ -446,7 +446,10 @@ class AppCore:
                     if res:
                         encounter_log.enrich_player(owner, res[0], res[1])
         except Exception:
-            self._encounter_backfill_at.pop(owner, None)
+            # Preserve the cooldown after a failed attempt. Removing the stamp
+            # made each Encounters refresh immediately launch the same failing
+            # Riot history request again.
+            self._encounter_backfill_at[owner] = time.time()
             LOG.exception("encounter history backfill failed")
 
     def encounters(self, scope: str = "current", demo: bool = False) -> dict:
