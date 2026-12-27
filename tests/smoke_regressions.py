@@ -332,7 +332,7 @@ def check_architecture_helpers() -> None:
 
 
 def check_ui_navigation_helpers() -> None:
-    from gui.navigation import move_selection
+    from gui.navigation import move_selection, valid_window_geometry
 
     check("palette navigation starts at first result",
           move_selection(None, 4, 1) == 0)
@@ -346,6 +346,13 @@ def check_ui_navigation_helpers() -> None:
           move_selection(0, 4, -1) == 0)
     check("palette navigation handles empty results",
           move_selection(None, 0, 1) is None)
+    check("window geometry accepts a normal Tk geometry string",
+          valid_window_geometry("1280x800+20+40"))
+    check("window geometry accepts negative monitor coordinates",
+          valid_window_geometry("1280x800-1920+0"))
+    check("window geometry rejects malformed or oversized settings",
+          not valid_window_geometry("999999x800+0+0")
+          and not valid_window_geometry("not-a-geometry"))
 
 
 def main() -> None:
