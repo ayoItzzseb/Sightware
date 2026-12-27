@@ -351,7 +351,10 @@ def enrich(live_match, puuid: str, limit: int = 20) -> int:
     with _LOCK:
         account = _ensure_account(puuid)
         if candidates and not rows:
-            _enrich_at.pop(puuid, None)
+            # Keep a retry timestamp on failure. Clearing it here caused
+            # every Performance refresh to immediately respawn the same
+            # failed detail requests (often while Riot was rate-limiting).
+            _enrich_at[puuid] = time.time()
             account["enrichError"] = True
         else:
             account["lastEnrichAt"] = int(time.time())
