@@ -55,6 +55,10 @@ class AppCore:
         self._performance_jobs: set[str] = set()
         self._performance_lock = threading.Lock()
         self._requests_made = 0
+        self._background_pool = ThreadPoolExecutor(
+            max_workers=3, thread_name_prefix="sightware-core")
+        self._background_lock = threading.Lock()
+        self._background_closed = False
 
     # ── settings ────────────────────────────────────────────────
     def all_settings(self) -> dict:
@@ -74,6 +78,22 @@ class AppCore:
 
     def stop_services(self) -> None:
         assistant.stop()
+        with self._background_lock:
+            if self._background_closed:
+                return
+            self._background_closed = True
+        self._background_pool.shutdown(wait=False, cancel_futures=True)
+
+    def _submit_background(self, work):
+        """Submit a best-effort service job to the bounded core worker pool."""
+        with self._background_lock:
+            if self._background_closed:
+                return None
+            try:
+                return self._background_pool.submit(work)
+            except RuntimeError:
+                LOG.warning("Background service pool rejected a task during shutdown")
+                return None
 
     # ── helpers (ported from app.py) ────────────────────────────
     def _history_enabled(self) -> bool:
@@ -440,8 +460,7 @@ class AppCore:
                         self._encounter_jobs.discard(owner)
 
             if should_start:
-                threading.Thread(target=refresh_encounters, daemon=True,
-                                 name=f"encounters-{str(owner)[:8]}").start()
+                self._submit_background(refresh_encounters)
         scope = "all" if scope == "all" else "current"
         players = (encounter_log.get_all_accounts(owner) if scope == "all"
                    else encounter_log.get_all(owner))
@@ -490,9 +509,8 @@ class AppCore:
                 auth.headers()
                 puuid = auth.puuid
                 if self._history_enabled():
-                    threading.Thread(
-                        target=history.refresh, args=(auth, timezone_name),
-                        daemon=True, name=f"rr-refresh-{str(puuid)[:8]}").start()
+                    self._submit_background(
+                        lambda: history.refresh(auth, timezone_name))
             except Exception:
                 LOG.exception("rr history refresh failed")
         return history.payload(puuid, timezone_name)
@@ -540,8 +558,7 @@ class AppCore:
                         self._performance_jobs.discard(owner)
 
             if start_refresh:
-                threading.Thread(target=refresh_account, daemon=True,
-                                 name=f"performance-{str(owner)[:8]}").start()
+                self._submit_background(refresh_account)
         payload = history.payload(owner, timezone_name)
         if owner and owner == current:
             session_tracker.ensure_active(owner, payload.get("summary", {}))
