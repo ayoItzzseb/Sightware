@@ -406,6 +406,32 @@ def check_image_cache_resource_limits() -> None:
               cache.diagnostics()["closed"] and cache.get(urls[0]) is None)
 
 
+def check_cancelled_core_job_cleanup() -> None:
+    from concurrent.futures import ThreadPoolExecutor
+    from gui.core import AppCore
+
+    core = object.__new__(AppCore)
+    core._background_lock = threading.Lock()
+    core._background_closed = False
+    core._background_pool = ThreadPoolExecutor(max_workers=1)
+    started = threading.Event()
+    release = threading.Event()
+    active = core._submit_background(lambda: (started.set(), release.wait(5)))
+    check("core service worker starts", started.wait(2))
+
+    reserved = {"queued"}
+    queued = core._submit_background(
+        lambda: None, on_cancel=lambda: reserved.discard("queued"))
+    with core._background_lock:
+        core._background_closed = True
+    core._background_pool.shutdown(wait=False, cancel_futures=True)
+    check("cancelled queued service job releases its reservation",
+          queued is not None and queued.cancelled() and not reserved)
+    release.set()
+    if active is not None:
+        active.result(timeout=3)
+
+
 def check_history_enrichment_backoff() -> None:
     from types import SimpleNamespace
     import history
@@ -436,6 +462,7 @@ def check_history_enrichment_backoff() -> None:
 def main() -> None:
     check_ui_navigation_helpers()
     check_image_cache_resource_limits()
+    check_cancelled_core_job_cleanup()
     check_history_enrichment_backoff()
     check_atomic_json_writes()
     check_architecture_helpers()
