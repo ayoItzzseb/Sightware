@@ -1,10 +1,11 @@
 name: Windows smoke checks
 
 on:
+  # Feature branches are validated by their pull_request event; keeping
+  # them out of push avoids two identical Windows runs racing in one group.
   push:
     branches:
       - main
-      - "stabilization/**"
   pull_request:
     branches:
       - main
