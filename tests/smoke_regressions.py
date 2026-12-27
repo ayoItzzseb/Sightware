@@ -282,7 +282,6 @@ def check_architecture_helpers() -> None:
     posted = queue.Queue()
     runner = TaskRunner(posted.put, workers=1, max_pending=2)
     completed = []
-    failed = threading.Event()
     try:
         future = runner.submit(lambda: 42, completed.append)
         check("task runner accepts background work", future is not None)
