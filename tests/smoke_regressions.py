@@ -351,7 +351,7 @@ def check_ui_navigation_helpers() -> None:
     check("window geometry accepts negative monitor coordinates",
           valid_window_geometry("1280x800-1920+0"))
     check("window geometry rejects malformed or oversized settings",
-          not valid_window_geometry("999999x800+0+0")
+          not valid_window_geometry("99999x800+0+0")
           and not valid_window_geometry("not-a-geometry"))
 
 
