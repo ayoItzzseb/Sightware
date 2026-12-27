@@ -24,58 +24,80 @@ Sightware is a ground-up native tkinter rebuild of the old Flask + web dashboard
 
 Your settings, match history, sessions, crosshair presets, and display profiles
 are stored locally. By default, live game data is read from your own Riot client
-session (the same local API the game UI uses). If a Riot API key is configured (including when using official data mode),
-Sightware can also request account and match data from `api.riotgames.com`. Public game metadata and artwork are downloaded from
-`valorant-api.com`; optional update checks and source updates contact GitHub.
-The overlay and display tools never access game processes.
+session (the same local API the game UI uses). If a Riot API key is configured
+(including when using official data mode), Sightware can also request account
+and match data from `api.riotgames.com`. Public game metadata and artwork are
+downloaded from `valorant-api.com`; optional update checks and source updates
+contact GitHub. The overlay and display tools never access game processes.
 
 ---
 
-## 🚀 Install (Windows 10 / 11)
+## 🚀 Download and install (Windows 10 / 11)
 
-### What you need
+**For most users, download the Windows package from
+[GitHub Releases](https://github.com/ayoItzzseb/Sightware/releases).**
+
+1. Download the `Sightware-v5.0.0-windows.zip` release asset (or the
+   corresponding Windows package attached to the latest release).
+2. Extract the ZIP to a folder where you want to keep Sightware.
+3. Open the extracted folder and launch `Sightware.exe`.
+
+The Windows package is a PyInstaller **onedir** build. It includes the
+application runtime, so **Python is not required** on the target PC. Keep the
+entire extracted `Sightware` folder together: do not move or distribute only
+`Sightware.exe`.
+
+> **Windows security notice:** Sightware's packaged executable is currently
+> unsigned. Windows Smart App Control or antivirus software may warn about or
+> block a newly built executable. Only run software you trust, and obtain
+> releases from this official repository.
+
+### Alternative: run from source
+
+Use this route if you want to work with the source code or prefer a Python
+installation.
+
+**Requirements**
 
 | Requirement | Notes |
 |---|---|
-| **Windows 10 or 11** (64-bit) | Display & overlay features are Windows-only |
-| **Python 3.12+** | [python.org](https://www.python.org/downloads/) — tick **"Add python.exe to PATH"** during install |
-| **VALORANT** (optional) | Without it, Sightware runs on clearly-labelled demo data |
-| **NVIDIA GPU + driver** (optional) | Only needed for Digital Vibrance; everything else works on any GPU |
+| **Windows 10 or 11 (64-bit)** | Display and overlay features are Windows-only |
+| **Python 3.12+** | [python.org](https://www.python.org/downloads/); enable **Add python.exe to PATH** |
+| **VALORANT** | Optional; without it, Sightware runs on clearly labelled demo data |
+| **NVIDIA GPU + driver** | Optional; required only for NVIDIA Digital Vibrance |
 
-### Steps
+**Steps**
 
-1. **Download or clone this repository** to any folder, e.g. `C:\Tools\Sightware`.
-
+1. Download or clone this repository.
 2. *(Optional)* Copy `.env.example` to `.env` to set a Riot API key,
-   choose a data source, or adjust rate limiting. The app loads this file at
-   startup; environment variables already set in Windows take precedence.
+   choose a data source, or adjust rate limiting. Environment variables
+   already set in Windows take precedence.
+3. Double-click `install.bat`. It checks Python, installs the pinned
+   dependencies, verifies the installation, and offers to launch.
+4. Double-click `start.bat` whenever you want to run Sightware
+   (or use `python run.py --console` in a terminal for debug logging).
 
-3. **Double-click `install.bat`.** It checks your Python version, installs
-   the pinned packages (`requests`, `python-dotenv`, `tzdata`, `rich`,
-   `pillow` — five, that is it), verifies the install, and offers to launch.
+### Build the Windows package yourself
 
-4. **Double-click `start.bat`** to run Sightware any time
-   (or `python run.py --console` in a terminal for debug logging).
+Developers can build the same PyInstaller onedir layout locally:
 
-5. *(Optional)* ⚙ **Settings** → *Start with Windows* adds Sightware to your
-   Startup folder.
+1. Install Python 3.12+ and the source dependencies using `install.bat`.
+2. Run `build.bat`.
+3. Find the packaged application in `dist\\Sightware\\`.
 
-> **Prefer a packaged Windows app?** Run `build.bat` — it produces the
-> PyInstaller `onedir` distribution in `dist\Sightware\`. The folder contains
-> `Sightware.exe` and its runtime files; distribute the entire folder, not only
-> the executable. Python is not needed on the target PC. Note: on PCs with
-> **Smart App Control** enabled, unsigned freshly built executables can be
-> blocked; run from source (steps 2–4), or distribute a signed build.
+The build script installs PyInstaller at build time. Distribute the complete
+`dist\\Sightware\\` folder, not only the executable. Python is not needed
+on the target PC.
 
-### First run
+### First run and data storage
 
 - With VALORANT open, the Live Board goes **LIVE · LOCAL CLIENT** and shows
   your real lobby. Without it, Sightware runs on demo data so you can explore
   everything.
-- Data (history, sessions, crosshair library, display profiles) is created on
-  first run under `backend\data\` when running from source. Packaged `onedir`
-  builds keep it in `data\` beside `Sightware.exe` (with logs in `logs\`).
-  These folders are yours: back them up; share crosshair presets with friends.
+- When running from source, user data is created under `backend\\data\\`.
+  Packaged onedir builds keep data in `data\\` beside `Sightware.exe`,
+  with logs in `logs\\`. Back up these folders if you want to preserve your
+  history, sessions, crosshair library, and display profiles.
 
 ---
 
@@ -83,16 +105,17 @@ The overlay and display tools never access game processes.
 
 | Tab | What it does |
 |---|---|
-| **Live Board** | Full scoreboard: ranks, RR, peak rank, account level, party color chips, per-map win probability, agent portraits, smurf radar tags, K/D · HS% · WR recent form. Agent Select pick-advisor banner with your preferred pick and a stats-based recommendation. The FINAL match scoreboard card fills in the moment Riot publishes the match, fully sortable. |
-| **Performance** | RR history chart with hover tooltips, win-rate / net-RR / personal-best cards, next-rank progress bar, per-agent & per-map splits, weekday/daypart schedule, promotion & demotion log, last 60 matches (click → full match report with round timeline), per-match notes/tags/bookmarks, play-calendar heatmap, multi-account switcher. |
-| **Encounters** | Local smurf radar: everyone you played with or against (2+ games), W–L with/against, top agent, K/D & HS% alongside, rank/peak, last seen. |
-| **Sessions** | Session tracker with goals (+RR, reach rank, N matches, stop-loss), live goal progress, archive with outcomes. |
-| **Collection** | Skin collection value (VP + USD approx), wallet, rarity breakdown, top skins, recent acquisitions — inventory data is read locally from your client; public item metadata/artwork may be downloaded. |
-| **Crosshair** | Full crosshair overlay: cross / circle / dot editor with per-line toggles, outline and alpha, a 32×32 pixel-art editor, PNG image crosshairs, preset library with one-click **Simple Sight import**, quickload hotkeys (F1–F4), hide/show hotkey (F10), aim-down-sights mode (hold MOUSE RIGHT to hide the crosshair or switch to a second one), optional gamepad bindings, per-app visibility whitelist. Live preview mirrors the overlay exactly; rendering is antialiased. |
-| **Display** | ChromaDesk integrated: per-monitor resolution modes (favorites + Windows' own 15-second apply-or-revert confirmation), NVIDIA Digital Vibrance, whole-desktop saturation (0–300 % via the Magnification API), manual display profiles, restore-on-exit. |
+| **Live Board** | Full scoreboard: ranks, RR, peak rank, account level, party color chips, per-map win probability, agent portraits, smurf radar tags, K/D · HS% · WR recent form. Agent Select pick-advisor banner with your preferred pick and a stats-based recommendation. The final match scoreboard card fills in when Riot publishes the match, fully sortable. |
+| **Performance** | RR history chart with hover tooltips, win-rate / net-RR / personal-best cards, next-rank progress bar, per-agent and per-map splits, weekday/daypart schedule, promotion and demotion log, last 60 matches (click for a full match report with round timeline), per-match notes/tags/bookmarks, play-calendar heatmap, multi-account switcher. |
+| **Encounters** | Local smurf radar: players encountered in 2+ games, W–L with/against, top agent, K/D and HS%, rank/peak, last seen. |
+| **Sessions** | Session tracker with goals (+RR, reach rank, N matches, stop-loss), live goal progress, and an archive with outcomes. |
+| **Collection** | Skin collection value (VP + approximate USD), wallet, rarity breakdown, top skins, recent acquisitions. Inventory data is read locally from your client; public item metadata and artwork may be downloaded. |
+| **Crosshair** | Crosshair overlay with cross / circle / dot editor, per-line toggles, outline and alpha, 32×32 pixel-art editor, PNG image crosshairs, preset library with one-click **Simple Sight import**, quickload hotkeys (F1–F4), hide/show hotkey (F10), aim-down-sights mode, optional gamepad bindings, and per-app visibility whitelist. Live preview mirrors the overlay rendering. |
+| **Display** | ChromaDesk integration: per-monitor resolution modes (with Windows' own 15-second apply-or-revert confirmation), NVIDIA Digital Vibrance, whole-desktop saturation via the Magnification API, manual display profiles, and restore-on-exit. |
 
-Plus: ⚙ Settings dialog with every switch, queue & match alerts with toasts
-and sounds, dark title bar, window/tab memory, and a two-press **Quit Sightware**.
+Plus: Settings dialog with every switch, queue and match alerts with toasts
+and sounds, dark title bar, window/tab memory, and a two-press **Quit
+Sightware** flow.
 
 ---
 
@@ -102,90 +125,99 @@ and sounds, dark title bar, window/tab memory, and a two-press **Quit Sightware*
 
 **Crosshair Overlay — editor with live preview and preset library**
 
-<img src="docs/crosshair.png" alt="Crosshair tab" width="90%">
+<img src="docs/crosshair.png" alt="Sightware Crosshair tab" width="90%">
 
 **Display workspace — ChromaDesk engine (resolution, vibrance, saturation)**
 
-<img src="docs/display.png" alt="Display tab" width="90%">
+<img src="docs/display.png" alt="Sightware Display tab" width="90%">
 
 </div>
 
-*(Live Board shown above is the built-in demo mode — no VALORANT needed for a
-tour.)*
+*(The Live Board shown above uses built-in demo data. You do not need
+VALORANT installed to explore demo mode.)*
 
 ---
 
-## 🎯 Crosshair overlay and anti-cheat (read this)
+## 🎯 Crosshair overlay and anti-cheat
 
-The overlay was designed **from the ground up to be as passive as possible**:
+The overlay was designed to be as passive as possible:
 
 - **No hooks** — hotkeys are read with passive `GetAsyncKeyState` polling;
   nothing is installed into the input pipeline.
-- **No process access** — Sightware never opens a handle to any game process,
-  reads no memory, captures no frames.
-- **A plain see-through window** — the overlay is a topmost layered window
-  that only draws its own pixels; clicks pass straight through to your game.
+- **No process access** — Sightware does not open handles to game processes,
+  read game memory, or capture game frames.
+- **A transparent overlay window** — a topmost layered window draws its own
+  pixels; clicks pass through to the game.
 - **Display tools** use Windows display APIs and the NVIDIA driver only.
 
-That is the same category as common commercial crosshair overlays. Still, be
-aware: **no third-party tool can be guaranteed with any anti-cheat**, and you
-use it at your own discretion.
+No third-party tool can be guaranteed compatible with every anti-cheat.
+Use overlays at your own discretion.
 
-> **Borderless windowed required:** exclusive-fullscreen games own the whole
-> display surface and hide *any* topmost overlay. Run VALORANT in
-> **borderless windowed** mode to see the crosshair.
+> **Borderless windowed required:** exclusive-fullscreen games may hide
+> topmost overlays. Use **borderless windowed** mode if the crosshair is not
+> visible.
 
 ---
 
 ## 🔒 Privacy
 
-Sightware is local-first. Settings, history, statistics, sessions, the crosshair
-library and display profiles live on this PC. Live VALORANT data is read from
-your own local Riot client session. Public game metadata and artwork can be
-requested from `valorant-api.com`; if you configure a Riot API key or choose
-official data mode, Sightware can also contact Riot's official API. GitHub is
-contacted for version checks and source updates. Sightware does not send
-telemetry or upload your local history,
-settings, or crosshair library.
+Sightware is local-first. Settings, history, statistics, sessions, the
+crosshair library, and display profiles are stored on your PC. Live VALORANT
+data is read from your own local Riot client session by default. Public game
+metadata and artwork may be requested from `valorant-api.com`; if you configure
+a Riot API key or choose official data mode, Sightware can also contact Riot's
+official API. GitHub is contacted for version checks and source updates.
+Sightware does not send telemetry or upload your local history, settings, or
+crosshair library.
 
 ---
 
-## 🧪 Tests
+## 🧪 Tests and CI
 
-```text
-python -I tests\smoke_core.py       # offline service/data checks
-python -I tests\smoke_gui.py        # full app: every tab builds, boards flow
-python -I tests\smoke_crosshair.py  # overlay engine, click-through, editor
-python -I tests\smoke_display.py    # display engine, profiles, revert flow
+Run the checks from the repository root:
+
+```powershell
+python -I tests\smoke_core.py
+python -I tests\smoke_regressions.py
+python -I tests\smoke_gui.py
+python -I tests\smoke_crosshair.py
+python -I tests\smoke_display.py
 ```
 
-The core test is headless and offline. The other three require a Windows
-desktop session; the crosshair and display checks exercise Windows-specific APIs.
+The core and regression checks are headless. The GUI, crosshair, and display
+smoke tests require a Windows desktop session; the crosshair and display
+checks exercise Windows-specific APIs.
+
+The GitHub Actions **Windows smoke checks** workflow runs Python compilation,
+the headless core and regression checks, builds the PyInstaller onedir package,
+verifies the executable and bundled version, and uploads the build artifact.
+It does not replace interactive testing on a normal Windows desktop.
 
 ---
 
 ## 🏗️ Architecture
 
 ```
-run.py                  entry point (puts backend/ on sys.path)
-backend/                flat domain modules (riot_client, live_match, history,
-                        encounter_log, session_tracker, inventory, ...)
-  crosshair_*           overlay engine: store / render / input / overlay
-  display_engine.py     ChromaDesk: display modes, NVAPI, magnification, profiles
-gui/                    tkinter app: theme, widgets, tabs/, dialogs
-tests/                  smoke tests (core checks are offline)
+run.py                    entry point (puts backend/ on sys.path)
+backend/                  flat domain modules (Riot client, live match,
+                          history, encounter log, session tracker, inventory)
+  crosshair_*             overlay engine: store / render / input / overlay
+  display_engine.py       ChromaDesk: display modes, NVAPI, magnification,
+                          profiles
+gui/                      tkinter app: theme, widgets, tabs/, dialogs
+tests/                    headless and Windows desktop smoke tests
 install.bat / start.bat / build.bat
-Sightware.spec             PyInstaller spec for build.bat
+Sightware.spec             PyInstaller spec for the onedir Windows package
 ```
 
-Tab UIs are plain `tk.Frame`s registered in `gui/app.py`; heavy work runs on
-worker threads and reaches the UI through a thread-safe queue.
+Tab UIs are plain `tk.Frame` instances registered in `gui/app.py`; heavy
+work runs on worker threads and reaches the UI through a thread-safe queue.
 
 ---
 
 ## 📜 License and disclaimer
 
-Released under the **GPL-3.0** license (see `LICENSE`). Includes the
+Released under the **GPL-3.0** license (see [LICENSE](LICENSE)). Includes the
 ChromaDesk display engine by the same author.
 
 VALORANT is a trademark of Riot Games, Inc. Sightware is an independent local
