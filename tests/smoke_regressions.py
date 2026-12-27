@@ -263,15 +263,17 @@ def check_architecture_helpers() -> None:
     from gui.task_runner import RequestGate, TaskRunner
     import encounter_notes
 
-    cache = TTLCache(default_ttl=0.03, max_entries=2)
+    cache = TTLCache(default_ttl=1.0, max_entries=2)
     cache.set("one", {"value": 1})
     check("TTL cache returns live values", cache.get("one") == {"value": 1})
     cache.set("two", 2)
     cache.set("three", 3)
     check("TTL cache enforces its size bound",
           cache.get("one") is None and len(cache) == 2)
+    expiring = TTLCache(default_ttl=0.03, max_entries=2)
+    expiring.set("short-lived", "value")
     time.sleep(0.04)
-    check("TTL cache expires entries", cache.get("two") is None)
+    check("TTL cache expires entries", expiring.get("short-lived") is None)
 
     gate = RequestGate()
     stale = gate.next()
