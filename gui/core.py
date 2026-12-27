@@ -59,6 +59,8 @@ class AppCore:
             max_workers=3, thread_name_prefix="sightware-core")
         self._background_lock = threading.Lock()
         self._background_closed = False
+        self._history_jobs: set[str] = set()
+        self._history_jobs_lock = threading.Lock()
 
     # ── settings ────────────────────────────────────────────────
     def all_settings(self) -> dict:
@@ -509,8 +511,19 @@ class AppCore:
                 auth.headers()
                 puuid = auth.puuid
                 if self._history_enabled():
-                    self._submit_background(
-                        lambda: history.refresh(auth, timezone_name))
+                    with self._history_jobs_lock:
+                        start_refresh = puuid not in self._history_jobs
+                        if start_refresh:
+                            self._history_jobs.add(puuid)
+
+                    if start_refresh:
+                        def refresh_history():
+                            try:
+                                history.refresh(auth, timezone_name)
+                            finally:
+                                with self._history_jobs_lock:
+                                    self._history_jobs.discard(puuid)
+                        self._submit_background(refresh_history)
             except Exception:
                 LOG.exception("rr history refresh failed")
         return history.payload(puuid, timezone_name)
