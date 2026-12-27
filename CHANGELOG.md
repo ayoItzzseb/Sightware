@@ -1,5 +1,12 @@
 # Changelog
 
+## v5.0.0 — Reliability and performance
+
+- Bound image-download concurrency and queued work, with clean cancellation during shutdown.
+- Limit scoreboard enrichment fan-out and add retry backoff for failed history enrichment and encounter backfills.
+- Release cancelled background-job reservations reliably and extend headless regression coverage.
+- Refine keyboard navigation, window-state persistence, and packaged Windows validation.
+
 ## v4.2.0 — Rebrand
 
 - Valtix was renamed **Sightware**, with updated branding and the existing desktop feature set.
