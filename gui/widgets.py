@@ -10,6 +10,7 @@ import hashlib
 import struct
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urlsplit
 from collections import OrderedDict
 from pathlib import Path
