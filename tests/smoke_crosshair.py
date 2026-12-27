@@ -7,8 +7,10 @@ from __future__ import annotations
 
 import base64
 import io
+import atexit
 import os
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -17,6 +19,19 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "backend"))
 
 os.environ["VALTIX_QUIET"] = "1"
+os.environ["DATA_SOURCE"] = "demo"
+os.environ["RIOT_API_KEY"] = ""
+
+# Keep smoke-test writes away from the real user profile. The temporary
+# directory is removed automatically when the test process exits.
+_TEST_DATA = tempfile.TemporaryDirectory(prefix="sightware-smoke-")
+atexit.register(_TEST_DATA.cleanup)
+os.environ["VALTIX_DATA_DIR"] = _TEST_DATA.name
+os.environ["SIGHTWARE_LOG_DIR"] = str(Path(_TEST_DATA.name) / "logs")
+Path(_TEST_DATA.name, "settings.json").write_text(
+    '{"assistantEnabled": false, "assistantAutoStart": false, '
+    '"localHistoryEnabled": false, "autoUpdates": false}',
+    encoding="utf-8")
 
 FAILURES: list[str] = []
 
@@ -34,7 +49,7 @@ def main() -> int:
     # the user's live overlay.json may legitimately have the overlay switched
     # off — snapshot and force it on for the engine checks, restore afterwards
     import json
-    overlay_file = ROOT / "backend" / "data" / "crosshair" / "overlay.json"
+    overlay_file = Path(os.environ["VALTIX_DATA_DIR"]) / "crosshair" / "overlay.json"
     saved_overlay = overlay_file.read_text(encoding="utf-8") if overlay_file.is_file() else None
     if saved_overlay is not None:
         data = json.loads(saved_overlay)
@@ -62,6 +77,8 @@ def main() -> int:
     print("renderer")
     import crosshair_render as render
     check("cross extent", render.config_extent(cfg)[0] > 0)
+    check("negative monitor origins use signed Tk offsets",
+          render.geometry_string(1920, 1080, -1920, -1080) == "1920x1080-1920-1080")
 
     # ── engine + tab UI ────────────────────────────────────────
     print("engine + tab")
@@ -133,7 +150,11 @@ def main() -> int:
     import ctypes
     from ctypes import wintypes as wt
     child = eng.windows[0].winfo_id()
-    user32 = ctypes.WinDLL("user32")
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    user32.GetAncestor.argtypes = [wt.HWND, wt.UINT]
+    user32.GetAncestor.restype = wt.HWND
+    user32.GetWindowLongPtrW.argtypes = [wt.HWND, ctypes.c_int]
+    user32.GetWindowLongPtrW.restype = ctypes.c_ssize_t
     hwnd = user32.GetAncestor(child, 2)  # GA_ROOT — the real top window
     style = user32.GetWindowLongPtrW(hwnd, -20)
     check("WS_EX_TRANSPARENT set", bool(style & 0x20))
@@ -142,6 +163,13 @@ def main() -> int:
 
     class POINT(ctypes.Structure):
         _fields_ = [("x", ctypes.c_long), ("y", ctypes.c_long)]
+
+    user32.WindowFromPoint.argtypes = [POINT]
+    user32.WindowFromPoint.restype = wt.HWND
+    user32.GetClassNameW.argtypes = [wt.HWND, wt.LPWSTR, ctypes.c_int]
+    user32.GetClassNameW.restype = ctypes.c_int
+    user32.GetWindowThreadProcessId.argtypes = [wt.HWND, ctypes.POINTER(wt.DWORD)]
+    user32.GetWindowThreadProcessId.restype = wt.DWORD
 
     root_hwnd = user32.GetAncestor(hwnd, 2)  # GA_ROOT — the real top window
     sw = eng.windows[0].winfo_screenwidth() // 2
@@ -160,7 +188,7 @@ def main() -> int:
 
     eng.stop()
     check("engine stops clean", len(eng.windows) == 0)
-    app.destroy()
+    app._on_close()
 
     if saved_overlay is not None:
         overlay_file.write_text(saved_overlay, encoding="utf-8")

@@ -54,7 +54,6 @@ def _skins_map() -> dict:
     return out
 
 def skin_from_id(skin_id: str, weapon: str = "Vandal"):
-    pass
     if not skin_id:
         return None
     entry = _skins_map().get(skin_id.lower())
@@ -70,7 +69,6 @@ WEAPON_ORDER = [
 ]
 
 def _weapons_map() -> dict:
-    pass
     if "_weapons" in _cache:
         return _cache["_weapons"]
     out = {}
@@ -89,14 +87,12 @@ def weapon_name(uuid: str):
     return entry["name"] if entry else None
 
 def weapon_icon(uuid: str):
-    pass
     if not uuid:
         return None
     entry = _weapons_map().get(uuid.lower())
     return entry["icon"] if entry else None
 
 def skins_for_weapon(weapon: str) -> list:
-    pass
     key = "_skinsfor_" + weapon.lower()
     if key in _cache:
         return _cache[key]
@@ -111,7 +107,6 @@ def skins_for_weapon(weapon: str) -> list:
     return out
 
 def loadout_weapons(items: dict) -> list:
-    pass
     if not items:
         return []
     out = []
@@ -188,7 +183,6 @@ def map_splash(name: str):
     return _maps_map().get(name)
 
 def _act_number(name: str):
-    pass
     parts = (name or "").strip().split()
     tok = parts[-1] if parts else ""
     if tok.isdigit():
@@ -204,7 +198,6 @@ def _act_number(name: str):
     return total or None
 
 def _episode_label(name: str):
-    pass
     if not name:
         return None
     for tok in name.split():
@@ -217,7 +210,6 @@ def _episode_label(name: str):
     return None
 
 def _season_labels() -> dict:
-    pass
     if "_seasonlabels" in _cache:
         return _cache["_seasonlabels"]
     data = _get("seasons") or []
@@ -237,7 +229,6 @@ def _season_labels() -> dict:
     return out
 
 def season_label(season_id: str):
-    pass
     if not season_id:
         return None
     return _season_labels().get(season_id.lower())

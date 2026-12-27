@@ -1,6 +1,8 @@
 # ── personal / runtime data (created on first run, never ship) ──
 backend/data/
 .valtix/
+.sightware/
+logs/
 *.log
 
 # ── build artifacts ────────────────────────────────────────────

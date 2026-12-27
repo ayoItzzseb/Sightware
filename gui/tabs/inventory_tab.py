@@ -8,6 +8,7 @@ from tkinter import ttk
 
 from ..theme import (BG, CARD, LINE, TEAL, TEXT, TEXT_DIM, TEXT_FAINT, WIN, RED)
 from ..widgets import (DataTable, Column, ScrollFrame, StatCard, section_title)
+from ..task_runner import RequestGate
 
 
 def _ago(ts) -> str:
@@ -28,6 +29,7 @@ class InventoryTab(tk.Frame):
         self.app = app
         self.core = app.core
         self._loaded_once = False
+        self._refresh_gate = RequestGate()
 
         top = tk.Frame(self, bg=BG)
         top.pack(fill="x", padx=16, pady=(12, 4))
@@ -105,7 +107,15 @@ class InventoryTab(tk.Frame):
     def refresh(self) -> None:
         def work():
             return self.core.inventory()
-        self.app.run_bg(work, self._apply, self._error)
+        token = self._refresh_gate.next()
+        self.app.run_bg(
+            work,
+            lambda payload: (self._apply(payload)
+                             if self._refresh_gate.is_current(token)
+                             and self.winfo_exists() else None),
+            lambda error: (self._error(error)
+                           if self._refresh_gate.is_current(token)
+                           and self.winfo_exists() else None))
 
     def _error(self, err: str) -> None:
         self._show_error(f"Failed to read your collection: "

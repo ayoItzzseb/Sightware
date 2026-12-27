@@ -33,12 +33,20 @@ class QueueMonitor:
         self._last_text = ""
 
     def start(self) -> None:
-        self._thread = threading.Thread(target=self._run, name="sightware-queue",
-                                        daemon=True)
+        if self._thread is not None and self._thread.is_alive():
+            return
+        self._stop.clear()
+        self._thread = threading.Thread(
+            target=self._run, name="sightware-queue", daemon=True)
         self._thread.start()
 
     def stop(self) -> None:
         self._stop.set()
+        t = self._thread
+        if t is not None and t is not threading.current_thread():
+            t.join(timeout=2.0)
+        if t is not None and not t.is_alive():
+            self._thread = None
 
     def _run(self) -> None:
         while not self._stop.is_set():
@@ -52,7 +60,8 @@ class QueueMonitor:
                 else:
                     self.app._post_ui(lambda: self._apply(None))
             except Exception:
-                pass
+                # A transient Riot/Tk shutdown error should not kill monitoring.
+                delay = POLL_IDLE_S
             self._stop.wait(delay)
 
     # ── UI updates (main thread) ───────────────────────────────

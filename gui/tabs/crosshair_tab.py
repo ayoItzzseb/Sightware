@@ -730,7 +730,7 @@ class CrosshairTab(tk.Frame):
         self._sync_from_ui()
         code = xcodes.encode(self._working())
         if not code:
-            self.app.toast.show("Share codes need a Cross, Circle or Arc style.",
+            self.app.toast.show("Share codes support Cross and Circle styles; arcs cannot be encoded.",
                                 kind="error")
             return
         self.clipboard_clear()
@@ -753,6 +753,9 @@ class CrosshairTab(tk.Frame):
         if not src:
             return
         r = store.import_pack(src)
+        if r.get("error"):
+            self.app.toast.show(f"Pack import failed: {r['error']}", kind="error")
+            return
         self.app.toast.show(f"Pack imported: {r['presets']} presets, "
                             f"{r['images']} images"
                             + (f", {r['skipped']} skipped" if r["skipped"] else ""),
@@ -793,7 +796,7 @@ class CrosshairTab(tk.Frame):
     def _gallery_add(self, name: str) -> None:
         code = xcodes.encode(self._working())
         if not code:
-            self.app.toast.show("Gallery needs a Cross, Circle or Arc style.",
+            self.app.toast.show("Gallery codes support Cross and Circle styles; arcs cannot be encoded.",
                                 kind="error")
             return
         entries = self._gallery_entries()

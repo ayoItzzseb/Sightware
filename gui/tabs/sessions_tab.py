@@ -9,6 +9,7 @@ from tkinter import ttk
 from ..theme import (BG, CARD, LINE, TEAL, TEXT, TEXT_DIM, TEXT_FAINT, WIN,
                    LOSS, RED)
 from ..widgets import (DataTable, Column, ScrollFrame, StatCard, section_title)
+from ..task_runner import RequestGate
 
 GOAL_TYPES = ["none", "rr", "rank", "matches", "stopLoss"]
 GOAL_LABELS = {
@@ -34,6 +35,7 @@ class SessionsTab(tk.Frame):
         self._loaded_once = False
         self._archive: list[dict] = []
         self._selected: str | None = None
+        self._refresh_gate = RequestGate()
 
         top = tk.Frame(self, bg=BG)
         top.pack(fill="x", padx=16, pady=(12, 4))
@@ -93,7 +95,15 @@ class SessionsTab(tk.Frame):
     def refresh(self) -> None:
         def work():
             return self.core.sessions()
-        self.app.run_bg(work, self._apply, self._error)
+        token = self._refresh_gate.next()
+        self.app.run_bg(
+            work,
+            lambda payload: (self._apply(payload)
+                             if self._refresh_gate.is_current(token)
+                             and self.winfo_exists() else None),
+            lambda error: (self._error(error)
+                           if self._refresh_gate.is_current(token)
+                           and self.winfo_exists() else None))
 
     def _error(self, err: str) -> None:
         self.active_info.configure(text=f"Failed to load sessions: "

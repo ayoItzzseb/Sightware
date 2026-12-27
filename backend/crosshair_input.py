@@ -31,6 +31,15 @@ for _xinput_dll in ("xinput1_4.dll", "xinput1_3.dll", "xinput9_1_9.dll"):
         continue
 
 GetAsyncKeyState = _user32.GetAsyncKeyState
+GetAsyncKeyState.argtypes = [ctypes.c_int]
+GetAsyncKeyState.restype = ctypes.c_short
+
+_user32.GetForegroundWindow.argtypes = []
+_user32.GetForegroundWindow.restype = wt.HWND
+_user32.GetWindowTextLengthW.argtypes = [wt.HWND]
+_user32.GetWindowTextLengthW.restype = ctypes.c_int
+_user32.GetWindowTextW.argtypes = [wt.HWND, wt.LPWSTR, ctypes.c_int]
+_user32.GetWindowTextW.restype = ctypes.c_int
 
 VK_MODIFIERS = {
     0xA0: "LEFT SHIFT", 0xA1: "RIGHT SHIFT",
@@ -112,18 +121,25 @@ class GlobalInput:
     # lifecycle ------------------------------------------------------------
 
     def start(self) -> None:
-        if self._thread is None:
-            self._stop.clear()
-            self._thread = threading.Thread(target=self._loop, name="sightware-crosshair-input",
-                                            daemon=True)
-            self._thread.start()
+        # Never create a second poller while an earlier one is still draining.
+        if self._thread is not None and self._thread.is_alive():
+            return
+        self._stop.clear()
+        self._thread = threading.Thread(
+            target=self._loop, name="sightware-crosshair-input", daemon=True)
+        self._thread.start()
 
     def stop(self) -> None:
         self._stop.set()
         t = self._thread
         if t is not None and t is not threading.current_thread():
-            t.join(timeout=1.0)
-        self._thread = None  # lets a later start() actually resume polling
+            t.join(timeout=2.0)
+        # Keep the reference if the worker has not exited yet. start() will
+        # refuse to duplicate it and can be called again once it has drained.
+        if t is not None and not t.is_alive():
+            self._thread = None
+        self._down.clear()
+        self._pad_down.clear()
 
     def begin_capture(self) -> None:
         self._capturing = True
@@ -155,7 +171,7 @@ class GlobalInput:
             # capture on release of a non-modifier key (like the original app)
             released = self._down - now_down
             for name in sorted(released):
-                if name not in VK_MODIFIERS:
+                if name not in VK_MODIFIERS.values():
                     self._down.clear()
                     self._down |= now_down
                     cb = self.on_capture

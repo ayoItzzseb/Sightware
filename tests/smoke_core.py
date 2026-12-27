@@ -4,8 +4,10 @@ Run:  python -I tests/smoke_core.py
 """
 from __future__ import annotations
 
+import atexit
 import os
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -13,7 +15,18 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "backend"))
 
 os.environ["DATA_SOURCE"] = "demo"
+os.environ["RIOT_API_KEY"] = ""
 os.environ["VALTIX_QUIET"] = "1"
+
+# Keep smoke-test persistence isolated from the user's real profile.
+_TEST_DATA = tempfile.TemporaryDirectory(prefix="sightware-smoke-")
+atexit.register(_TEST_DATA.cleanup)
+os.environ["VALTIX_DATA_DIR"] = _TEST_DATA.name
+os.environ["SIGHTWARE_LOG_DIR"] = str(Path(_TEST_DATA.name) / "logs")
+Path(_TEST_DATA.name, "settings.json").write_text(
+    '{"assistantEnabled": false, "assistantAutoStart": false, '
+    '"localHistoryEnabled": false, "autoUpdates": false}',
+    encoding="utf-8")
 
 FAILURES: list[str] = []
 
@@ -135,12 +148,28 @@ def main() -> int:
     check("window prefs persist",
           merged.get("windowGeometry") == "1280x820"
           and merged.get("lastTab") == "live")
-    from gui.update_check import check_for_update, current_version, _parse
+    from gui.update_check import current_version, _parse, _preserve
     check("local version parses", _parse(current_version()) > (0,))
-    res = check_for_update(timeout=4.0)
-    check("update checker returns a known status",
-          res.get("status") in ("update_available", "up_to_date", "error"),
-          str(res))
+    check("updater preserves protected paths case-insensitively",
+          _preserve(".VALTIX/history.json") and _preserve(".ENV"))
+    check("version comparison normalizes trailing zeroes",
+          _parse("1.2") == _parse("1.2.0"))
+
+    from gui.widgets import ImageCache
+    check("art CDN URL accepted",
+          ImageCache._valid_art_url("https://media.valorant-api.com/agents/test/displayicon.png"))
+    check("non-CDN art URL rejected",
+          not ImageCache._valid_art_url("https://example.invalid/image.png"))
+
+    from encounter_log import _MAX_LEDGER_IDS, _remember_id
+    ledger = {}
+    for index in range(_MAX_LEDGER_IDS + 2):
+        _remember_id(ledger, "matchIds", f"match-{index}")
+    check("encounter ID ledger remains bounded",
+          len(ledger["matchIds"]) == _MAX_LEDGER_IDS
+          and ledger["matchIds"][0] == "match-2")
+    check("encounter ID deduplication remains active",
+          not _remember_id(ledger, "matchIds", "match-2"))
     from gui import platform_win
     check("startup toggle off by default",
           platform_win.start_with_windows_enabled() in (True, False))

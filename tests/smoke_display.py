@@ -4,8 +4,10 @@ Run:  python -I tests/smoke_display.py
 """
 from __future__ import annotations
 
+import atexit
 import os
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -14,6 +16,19 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "backend"))
 
 os.environ["VALTIX_QUIET"] = "1"
+os.environ["DATA_SOURCE"] = "demo"
+os.environ["RIOT_API_KEY"] = ""
+
+# Keep smoke-test writes away from the real user profile. The temporary
+# directory is removed automatically when the test process exits.
+_TEST_DATA = tempfile.TemporaryDirectory(prefix="sightware-smoke-")
+atexit.register(_TEST_DATA.cleanup)
+os.environ["VALTIX_DATA_DIR"] = _TEST_DATA.name
+os.environ["SIGHTWARE_LOG_DIR"] = str(Path(_TEST_DATA.name) / "logs")
+Path(_TEST_DATA.name, "settings.json").write_text(
+    '{"assistantEnabled": false, "assistantAutoStart": false, '
+    '"localHistoryEnabled": false, "autoUpdates": false}',
+    encoding="utf-8")
 
 FAILURES: list[str] = []
 
@@ -100,7 +115,7 @@ def main() -> int:
         print("   shutdown error:", exc)
     check("tab shutdown restores cleanly", ok)
 
-    app.destroy()
+    app._on_close()
 
     print()
     if FAILURES:

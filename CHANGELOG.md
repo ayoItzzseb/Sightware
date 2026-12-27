@@ -1,18 +1,15 @@
 # Changelog
 
-## v4.2.0 — Rebrand
+## v5.0.0 — Reliability and performance
 
-- Valtix is now **Sightware** — new logo, new name, same everything.
-- GitHub repo renamed; old links redirect automatically.
-
-## v4.2.0 — Rebrand
-
-- Sightware is now **Sightware** — new logo, new name, same everything.
-- GitHub repo renamed; old links redirect automatically.
+- Bound image-download concurrency and queued work, with clean cancellation during shutdown.
+- Limit scoreboard enrichment fan-out and add retry backoff for failed history enrichment and encounter backfills.
+- Release cancelled background-job reservations reliably and extend headless regression coverage.
+- Refine keyboard navigation, window-state persistence, and packaged Windows validation.
 
 ## v4.2.0 — Rebrand
 
-- Sightware is now **Sightware** — new logo, new name, same everything.
+- Valtix was renamed **Sightware**, with updated branding and the existing desktop feature set.
 - GitHub repo renamed; old links redirect automatically.
 
 ## v4.1.0 — Feature wave

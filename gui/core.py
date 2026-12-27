@@ -15,6 +15,7 @@ import os
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
+from ttl_cache import TTLCache
 
 import assistant
 import encounter_log
@@ -44,7 +45,7 @@ class AppCore:
 
     def __init__(self) -> None:
         self.client = RiotClient()
-        self._cache: dict[str, tuple[float, dict]] = {}
+        self._cache = TTLCache(default_ttl=_CACHE_TTL, max_entries=128)
         self._last_good: dict = {"board": None, "at": 0.0, "notReady": False}
         self._build_lock = threading.Lock()
         self._sample_ids: set[str] = set()
@@ -54,6 +55,12 @@ class AppCore:
         self._performance_jobs: set[str] = set()
         self._performance_lock = threading.Lock()
         self._requests_made = 0
+        self._background_pool = ThreadPoolExecutor(
+            max_workers=3, thread_name_prefix="sightware-core")
+        self._background_lock = threading.Lock()
+        self._background_closed = False
+        self._history_jobs: set[str] = set()
+        self._history_jobs_lock = threading.Lock()
 
     # ── settings ────────────────────────────────────────────────
     def all_settings(self) -> dict:
@@ -61,10 +68,10 @@ class AppCore:
 
     def update_settings(self, changes: dict) -> dict:
         merged = settings.update(changes or {})
-        if not merged.get("assistantEnabled"):
-            assistant.stop()
-        elif merged.get("assistantAutoStart"):
+        if merged.get("assistantEnabled") and merged.get("assistantAutoStart"):
             assistant.start()
+        else:
+            assistant.stop()
         return merged
 
     def start_services(self) -> None:
@@ -73,6 +80,31 @@ class AppCore:
 
     def stop_services(self) -> None:
         assistant.stop()
+        with self._background_lock:
+            if self._background_closed:
+                return
+            self._background_closed = True
+        self._background_pool.shutdown(wait=False, cancel_futures=True)
+
+    def _submit_background(self, work, on_cancel=None):
+        """Submit a best-effort job and release reservations if it is cancelled."""
+        with self._background_lock:
+            if self._background_closed:
+                return None
+            try:
+                future = self._background_pool.submit(work)
+            except RuntimeError:
+                LOG.warning("Background service pool rejected a task during shutdown")
+                return None
+        if on_cancel is not None:
+            def release_cancelled(done):
+                if done.cancelled():
+                    try:
+                        on_cancel()
+                    except Exception:
+                        LOG.exception("Cancelled background job cleanup failed")
+            future.add_done_callback(release_cancelled)
+        return future
 
     # ── helpers (ported from app.py) ────────────────────────────
     def _history_enabled(self) -> bool:
@@ -414,7 +446,10 @@ class AppCore:
                     if res:
                         encounter_log.enrich_player(owner, res[0], res[1])
         except Exception:
-            self._encounter_backfill_at.pop(owner, None)
+            # Preserve the cooldown after a failed attempt. Removing the stamp
+            # made each Encounters refresh immediately launch the same failing
+            # Riot history request again.
+            self._encounter_backfill_at[owner] = time.time()
             LOG.exception("encounter history backfill failed")
 
     def encounters(self, scope: str = "current", demo: bool = False) -> dict:
@@ -439,8 +474,15 @@ class AppCore:
                         self._encounter_jobs.discard(owner)
 
             if should_start:
-                threading.Thread(target=refresh_encounters, daemon=True,
-                                 name=f"encounters-{str(owner)[:8]}").start()
+                def release_encounter_job():
+                    with self._jobs_lock:
+                        self._encounter_jobs.discard(owner)
+
+                if self._submit_background(
+                        refresh_encounters, on_cancel=release_encounter_job) is None:
+                    # A concurrent shutdown can reject submission after the
+                    # job key was reserved.
+                    release_encounter_job()
         scope = "all" if scope == "all" else "current"
         players = (encounter_log.get_all_accounts(owner) if scope == "all"
                    else encounter_log.get_all(owner))
@@ -489,9 +531,25 @@ class AppCore:
                 auth.headers()
                 puuid = auth.puuid
                 if self._history_enabled():
-                    threading.Thread(
-                        target=history.refresh, args=(auth, timezone_name),
-                        daemon=True, name=f"rr-refresh-{str(puuid)[:8]}").start()
+                    with self._history_jobs_lock:
+                        start_refresh = puuid not in self._history_jobs
+                        if start_refresh:
+                            self._history_jobs.add(puuid)
+
+                    if start_refresh:
+                        def refresh_history():
+                            try:
+                                history.refresh(auth, timezone_name)
+                            finally:
+                                with self._history_jobs_lock:
+                                    self._history_jobs.discard(puuid)
+                        def release_history_job():
+                            with self._history_jobs_lock:
+                                self._history_jobs.discard(puuid)
+
+                        if self._submit_background(
+                                refresh_history, on_cancel=release_history_job) is None:
+                            release_history_job()
             except Exception:
                 LOG.exception("rr history refresh failed")
         return history.payload(puuid, timezone_name)
@@ -539,8 +597,13 @@ class AppCore:
                         self._performance_jobs.discard(owner)
 
             if start_refresh:
-                threading.Thread(target=refresh_account, daemon=True,
-                                 name=f"performance-{str(owner)[:8]}").start()
+                def release_performance_job():
+                    with self._performance_lock:
+                        self._performance_jobs.discard(owner)
+
+                if self._submit_background(
+                        refresh_account, on_cancel=release_performance_job) is None:
+                    release_performance_job()
         payload = history.payload(owner, timezone_name)
         if owner and owner == current:
             session_tracker.ensure_active(owner, payload.get("summary", {}))
@@ -620,10 +683,9 @@ class AppCore:
         puuid = puuid.strip()
         if not puuid:
             return {"error": "puuid required"}
-        now = time.time()
         cached = self._cache.get(f"profile:{puuid}")
-        if cached and now - cached[0] < _CACHE_TTL:
-            return cached[1]
+        if cached is not None:
+            return cached
         data = None
         if self._live_enabled():
             try:
@@ -638,7 +700,7 @@ class AppCore:
             if not self._sample_ok(puuid, demo):
                 return {"error": "Couldn't load this player's match history from Riot."}
             data = self._remember_sample(sample_match.career(puuid))
-        self._cache[f"profile:{puuid}"] = (now, data)
+        self._cache.set(f"profile:{puuid}", data)
         return data
 
     def match_detail(self, match_id: str, subject: str | None = None,
@@ -667,16 +729,15 @@ class AppCore:
         puuid = puuid.strip()
         if not puuid or len(puuid) < 6:
             return {"error": "A valid PUUID (or Riot identifier) is required."}
-        now = time.time()
         cached = self._cache.get(puuid)
-        if cached and now - cached[0] < _CACHE_TTL:
-            return cached[1]
+        if cached is not None:
+            return cached
         try:
             payload = self.build_player_payload(puuid)
         except Exception as e:
             LOG.exception("player payload failed")
             return {"error": f"Failed to build player profile: {e}"}
-        self._cache[puuid] = (now, payload)
+        self._cache.set(puuid, payload)
         return payload
 
     def set_match_meta(self, match_id: str, body: dict) -> dict:
@@ -735,5 +796,11 @@ class AppCore:
                  "what": "public game-art/metadata GETs (agent portraits, rank icons, "
                          "maps); no personal data sent; disable with the 'Game art' "
                          "setting"},
+                {"destination": "api.riotgames.com",
+                 "what": "official Riot account/match API requests only when an API "
+                         "key is configured (including official data mode)"},
+                {"destination": "GitHub",
+                 "what": "version checks and source-update downloads when requested "
+                         "or when automatic update checks are enabled"},
             ],
         }

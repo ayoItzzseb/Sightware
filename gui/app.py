@@ -19,6 +19,8 @@ from .widgets import AccentRule, GradientFrame, Pill, Toast
 
 from .core import AppCore, LOG
 from .queue_monitor import QueueMonitor
+from .task_runner import TaskRunner
+from .navigation import move_selection, valid_window_geometry
 from .widgets import ImageCache
 from .tabs.live_tab import LiveTab
 from .tabs.performance_tab import PerformanceTab
@@ -65,12 +67,22 @@ class SightwareApp(tk.Tk):
         super().__init__()
         self.title("Sightware")
         self.configure(background=BG)
-        self.minsize(1080, 660)
-        # always start maximized for the full dashboard experience
-        self.state("zoomed")
+        self.minsize(980, 620)
 
-        # core first: window restore and the art cache both read settings
+        # Restore the last normal window size/position, or keep the familiar
+        # maximized first-run experience. Invalid settings are ignored.
         self.core = AppCore()
+        try:
+            saved_window = self.core.all_settings()
+            saved_geometry = saved_window.get("windowGeometry")
+            if (not saved_window.get("windowMaximized", True)
+                    and valid_window_geometry(saved_geometry)):
+                self.geometry(saved_geometry)
+                self.state("normal")
+            else:
+                self.state("zoomed")
+        except Exception:
+            self.state("zoomed")
         self._fonts = apply(self)
         self._apply_window_icon()
         self._dark_title_bar()
@@ -92,6 +104,9 @@ class SightwareApp(tk.Tk):
         self._poll_thread: threading.Thread | None = None
         self._board_sig = ""
         self._shutting = False
+        self._task_runner = TaskRunner(
+            self._post_ui, workers=4, max_pending=16,
+            is_closing=lambda: self._shutting)
         self._tab_cache: dict[str, object] = {}
         self._prev_board_state: str | None = None
         self._queue_monitor = QueueMonitor(self)
@@ -209,26 +224,54 @@ class SightwareApp(tk.Tk):
         dlg.configure(bg=BG)
         dlg.transient(self)
         dlg.grab_set()
-        dlg.geometry(f"+{self.winfo_rootx() + 260}+{self.winfo_rooty() + 120}")
+        dlg.update_idletasks()
+        dlg_width, dlg_height = 520, 400
+        x = self.winfo_rootx() + max(20, (self.winfo_width() - dlg_width) // 2)
+        y = self.winfo_rooty() + max(40, (self.winfo_height() - dlg_height) // 3)
+        dlg.geometry(f"{dlg_width}x{dlg_height}+{x}+{y}")
+        dlg.minsize(420, 300)
         var = tk.StringVar()
         ent = tk.Entry(dlg, textvariable=var, bg=BG_RAISED, fg=TEXT,
                        insertbackground=RED, bd=0, font=("Segoe UI", 11))
         ent.pack(fill="x", padx=14, pady=(14, 8), ipady=7)
         lb = tk.Listbox(dlg, bg=BG_RAISED, fg=TEXT, bd=0, height=10,
                         highlightthickness=1, highlightbackground=LINE,
-                        selectbackground=RED, activestyle="none",
+                        highlightcolor=RED, selectbackground=RED,
+                        selectforeground="#FFFFFF", activestyle="none",
+                        exportselection=False, takefocus=1,
                         font=("Segoe UI", 10))
-        lb.pack(fill="x", padx=14, pady=(0, 14))
+        lb.pack(fill="both", expand=True, padx=14, pady=(0, 6))
+        empty = tk.Label(dlg, text="No matching commands", bg=BG,
+                         fg=TEXT_FAINT, font=("Segoe UI", 9))
+        empty.pack(anchor="w", padx=16, pady=(0, 4))
+        hint = tk.Label(dlg, text="↑ ↓ Navigate    Enter Open    Esc Close",
+                        bg=BG, fg=TEXT_FAINT, font=("Segoe UI", 8))
+        hint.pack(anchor="e", padx=16, pady=(0, 12))
 
         def render(_e=None):
-            q = var.get().casefold()
+            q = var.get().strip().casefold()
             lb.delete(0, "end")
             for label, _cmd in actions:
                 if q in label.casefold():
                     lb.insert("end", label)
             if lb.size():
                 lb.selection_set(0)
+                lb.activate(0)
+                empty.pack_forget()
+            else:
+                empty.pack(anchor="w", padx=16, pady=(0, 4), before=hint)
         var.trace_add("write", render)
+
+        def move(delta: int):
+            selection = lb.curselection()
+            current = selection[0] if selection else None
+            target = move_selection(current, lb.size(), delta)
+            if target is not None:
+                lb.selection_clear(0, "end")
+                lb.selection_set(target)
+                lb.activate(target)
+                lb.see(target)
+            return "break"
 
         def run(_e=None):
             sel = lb.curselection()
@@ -242,18 +285,25 @@ class SightwareApp(tk.Tk):
                         dlg.destroy()
                         a_cmd()
                         return
+        def focus_results(last: bool = False):
+            if lb.size():
+                target = lb.size() - 1 if last else 0
+                lb.selection_clear(0, "end")
+                lb.selection_set(target)
+                lb.activate(target)
+                lb.see(target)
+                lb.focus_set()
+            return "break"
+
         ent.bind("<Return>", run)
+        ent.bind("<Down>", lambda _e: focus_results())
+        ent.bind("<Up>", lambda _e: focus_results(last=True))
+        lb.bind("<Return>", run)
         lb.bind("<Double-Button-1>", run)
-        ent.bind("<Down>", lambda e: (lb.selection_clear(0, "end"),
-                                      lb.selection_set(min(lb.curselection()[0] + 1,
-                                                           lb.size() - 1)
-                                                       if lb.curselection() else 0),
-                                      "break")[2])
-        ent.bind("<Up>", lambda e: (lb.selection_clear(0, "end"),
-                                    lb.selection_set(max(lb.curselection()[0] - 1, 0)
-                                                     if lb.curselection() else 0),
-                                    "break")[2])
+        lb.bind("<Down>", lambda _e: move(1))
+        lb.bind("<Up>", lambda _e: move(-1))
         ent.bind("<Escape>", lambda e: dlg.destroy())
+        lb.bind("<Escape>", lambda e: dlg.destroy())
         render()
         ent.focus_set()
 
@@ -328,7 +378,7 @@ class SightwareApp(tk.Tk):
 
         foot = tk.Frame(self.sidebar, bg=BG_RAISED)
         foot.pack(side="bottom", fill="x", padx=16, pady=12)
-        tk.Label(foot, text="100% local — no telemetry.\nData stays on this PC.",
+        tk.Label(foot, text="No telemetry.\nPersonal data stays on this PC.",
                  bg=BG_RAISED, fg=TEXT_FAINT, font=("Segoe UI", 8),
                  justify="left", anchor="w").pack(fill="x")
 
@@ -381,9 +431,14 @@ class SightwareApp(tk.Tk):
                 item = tk.Label(self.sidebar, text=NAV_ICONS[key],
                                 bg=BG_RAISED, fg=TEXT_DIM,
                                 font=("Segoe UI", 12), width=3,
-                                cursor="hand2", pady=6)
+                                cursor="hand2", pady=6,
+                                takefocus=1, highlightthickness=1,
+                                highlightbackground=BG_RAISED,
+                                highlightcolor=RED)
                 item.pack()
                 item.bind("<Button-1>", lambda e, k=key: self.show_tab(k))
+                item.bind("<Return>", lambda e, k=key: self.show_tab(k))
+                item.bind("<space>", lambda e, k=key: self.show_tab(k))
                 self._tooltip(item, NAV_LABELS[key])
         try:
             self.core.update_settings({"sidebarCollapsed": collapsed})
@@ -428,7 +483,7 @@ class SightwareApp(tk.Tk):
                 self._make_nav_item(key)
         foot = tk.Frame(self.sidebar, bg=BG_RAISED)
         foot.pack(side="bottom", fill="x", padx=16, pady=12)
-        tk.Label(foot, text="100% local — no telemetry.",
+        tk.Label(foot, text="No telemetry.",
                  bg=BG_RAISED, fg=TEXT_FAINT,
                  font=("Segoe UI", 8)).pack(fill="x")
         self._refresh_nav_states()
@@ -455,7 +510,9 @@ class SightwareApp(tk.Tk):
     def _make_nav_item(self, key: str) -> None:
         label = NAV_LABELS[key]
         icon = NAV_ICONS[key]
-        row = tk.Frame(self.sidebar, bg=BG_RAISED, cursor="hand2")
+        row = tk.Frame(self.sidebar, bg=BG_RAISED, cursor="hand2",
+                       takefocus=1, highlightthickness=1,
+                       highlightbackground=BG_RAISED, highlightcolor=RED)
         row.pack(fill="x", padx=10, pady=1)
         indicator = tk.Frame(row, bg=BG_RAISED, width=3)
         indicator.pack(side="left", fill="y", padx=(0, 8), pady=5)
@@ -478,6 +535,12 @@ class SightwareApp(tk.Tk):
             if self._active != key:
                 self._nav_style(r, BG_RAISED, TEXT_DIM)
 
+        row.bind("<FocusIn>", lambda _e, r=row: r.configure(
+            highlightbackground=RED))
+        row.bind("<FocusOut>", lambda _e, r=row: r.configure(
+            highlightbackground=BG_RAISED))
+        row.bind("<Return>", lambda _e, k=key: self.show_tab(k))
+        row.bind("<space>", lambda _e, k=key: self.show_tab(k))
         for w in (row, *row._labels):
             w.bind("<Enter>", hover_on)
             w.bind("<Leave>", hover_off)
@@ -577,15 +640,14 @@ class SightwareApp(tk.Tk):
         footer = tk.Frame(self, bg=BG_RAISED, height=24)
         footer.pack(fill="x", side="bottom")
         footer.pack_propagate(False)
-        tk.Label(footer, text="Sightware is 100% local — dashboard, settings, "
-                 "history & statistics live on this PC.", bg=BG_RAISED,
-                 fg=TEXT_FAINT, font=("Segoe UI", 8)).pack(side="left",
-                                                           padx=(14, 0))
+        tk.Label(footer, text="Local-first — personal data stays on this PC.",
+                 bg=BG_RAISED, fg=TEXT_FAINT,
+                 font=("Segoe UI", 8)).pack(side="left", padx=(14, 0))
         tk.Label(footer, text="|", bg=BG_RAISED, fg=LINE,
                  font=("Segoe UI", 8)).pack(side="left", padx=12)
-        tk.Label(footer, text="Riot communication: only your own client "
-                 "session, same as the game UI.", bg=BG_RAISED,
-                 fg=TEXT_FAINT, font=("Segoe UI", 8)).pack(side="left")
+        tk.Label(footer, text="Network: Riot APIs (if configured), game metadata & GitHub updates.",
+                 bg=BG_RAISED, fg=TEXT_FAINT,
+                 font=("Segoe UI", 8)).pack(side="left")
         tk.Label(footer, text="|", bg=BG_RAISED, fg=LINE,
                  font=("Segoe UI", 8)).pack(side="left", padx=12)
         det = tk.Label(footer, text="Privacy & policy details", bg=BG_RAISED, fg=RED_SOFT,
@@ -612,6 +674,9 @@ class SightwareApp(tk.Tk):
 
     # ── polling ────────────────────────────────────────────────
     def start_poll(self) -> None:
+        if self._poll_thread is not None and self._poll_thread.is_alive():
+            return
+        self._poll_stop.clear()
         self._poll_thread = threading.Thread(
             target=self._poll_loop, name="sightware-poll", daemon=True)
         self._poll_thread.start()
@@ -737,13 +802,14 @@ class SightwareApp(tk.Tk):
 
     # ── thread → UI bridge ─────────────────────────────────────
     def _post_ui(self, fn) -> None:
-        """Thread-safe: queue a callable to run on the UI thread."""
-        self._ui_q.put(fn)
+        """Thread-safe: queue a callable while the UI is still accepting work."""
+        if not self._shutting:
+            self._ui_q.put(fn)
 
     def _drain_ui_queue(self) -> None:
         if self._shutting:
             return
-        while True:
+        while not self._shutting:
             try:
                 fn = self._ui_q.get_nowait()
             except queue.Empty:
@@ -754,7 +820,11 @@ class SightwareApp(tk.Tk):
                 # stderr is None under pythonw — print_exc would raise
                 # AttributeError here and kill this loop's reschedule
                 LOG.exception("UI callback failed")
-        self.after(80, self._drain_ui_queue)
+        if not self._shutting:
+            try:
+                self.after(80, self._drain_ui_queue)
+            except tk.TclError:
+                pass
 
     # ── updates ────────────────────────────────────────────────
     def _startup_update_check(self) -> None:
@@ -798,7 +868,14 @@ class SightwareApp(tk.Tk):
                                            lambda: self.toast.show(m))),
             self._on_update_installed,
             on_error=lambda e: self._post_ui(
-                lambda: self.toast.show(f"Update failed: {e}", kind="error")))
+                lambda: self._on_update_error(e)))
+
+    def _on_update_error(self, error) -> None:
+        try:
+            self.update_btn.configure(state="normal")
+        except tk.TclError:
+            pass
+        self.toast.show(f"Update failed: {error}", kind="error")
 
     def _on_update_installed(self, result) -> None:
         if not result.get("ok"):
@@ -813,7 +890,11 @@ class SightwareApp(tk.Tk):
         try:
             self._shutting = True
             self._poll_stop.set()
+            poll_thread = self._poll_thread
+            if poll_thread is not None and poll_thread is not threading.current_thread():
+                poll_thread.join(timeout=2.0)
             self._queue_monitor.stop()
+            self._task_runner.shutdown()
             try:
                 self.crosshair_engine.stop()
             except Exception:
@@ -842,19 +923,15 @@ class SightwareApp(tk.Tk):
             except Exception:
                 pass
 
-    def run_bg(self, fn, on_done, on_error=None) -> None:
-        def work():
-            try:
-                result = fn()
-            except Exception:
-                err = traceback.format_exc(limit=3)
-                self._post_ui(lambda: (on_error(err) if on_error
-                                       else self.toast.show(
-                                           f"Error: {err.splitlines()[-1]}",
-                                           kind="error")))
-                return
-            self._post_ui(lambda: on_done(result))
-        threading.Thread(target=work, daemon=True).start()
+    def run_bg(self, fn, on_done, on_error=None):
+        """Run work on the bounded pool and marshal completion to Tk's thread."""
+        def handle_error(error: str) -> None:
+            if on_error:
+                on_error(error)
+            else:
+                last_line = error.splitlines()[-1] if error else "Background task failed"
+                self.toast.show(f"Error: {last_line}", kind="error")
+        return self._task_runner.submit(fn, on_done, handle_error)
 
     # ── actions ────────────────────────────────────────────────
     def force_refresh(self) -> None:
@@ -939,13 +1016,30 @@ class SightwareApp(tk.Tk):
             return
         self._shutting = True
         self._poll_stop.set()
+        poll_thread = self._poll_thread
+        if poll_thread is not None and poll_thread is not threading.current_thread():
+            poll_thread.join(timeout=2.0)
         self._queue_monitor.stop()
+        self._task_runner.shutdown()
+        try:
+            self.art_cache.shutdown()
+        except Exception:
+            LOG.exception("image cache shutdown failed")
         try:
             self.crosshair_engine.stop()
         except Exception:
             pass
         try:
-            self.core.update_settings({"lastTab": self._active or ""})
+            window_state = self.state()
+            changes = {
+                "lastTab": self._active or "",
+                "windowMaximized": window_state == "zoomed",
+            }
+            if window_state == "normal":
+                geometry = self.winfo_geometry()
+                if valid_window_geometry(geometry):
+                    changes["windowGeometry"] = geometry
+            self.core.update_settings(changes)
         except Exception:
             pass
         self.core.stop_services()

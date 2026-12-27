@@ -83,7 +83,9 @@ def decode_with_info(code: str):
 
     def num(key, default):
         try:
-            return float(kv.get(key, default))
+            import math
+            value = float(kv.get(key, default))
+            return value if math.isfinite(value) else default
         except (TypeError, ValueError):
             return default
 

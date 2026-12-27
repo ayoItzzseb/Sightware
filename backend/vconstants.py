@@ -1,14 +1,18 @@
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 def _read_version() -> str:
     try:
-        v = (Path(__file__).resolve().parent.parent / "VERSION").read_text(
+        base = (Path(getattr(sys, "_MEIPASS")) if getattr(sys, "frozen", False)
+                and getattr(sys, "_MEIPASS", None)
+                else Path(__file__).resolve().parent.parent)
+        v = (base / "VERSION").read_text(
             encoding="utf-8").strip()
-        return v or "1.1"
+        return v or "0.0.0"
     except OSError:
-        return "1.1"
+        return "0.0.0"
 
 APP_VERSION = _read_version()
 

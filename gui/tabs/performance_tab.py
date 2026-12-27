@@ -30,6 +30,7 @@ class PerformanceTab(tk.Frame):
         self._payload: dict | None = None
         self._loaded_once = False
         self._account_filter: str | None = None
+        self._refresh_generation = 0
 
         top = tk.Frame(self, bg=BG)
         top.pack(fill="x", padx=16, pady=(12, 4))
@@ -327,6 +328,8 @@ class PerformanceTab(tk.Frame):
             self.refresh()
 
     def refresh(self) -> None:
+        self._refresh_generation += 1
+        generation = self._refresh_generation
         account = self._account_filter
         tz = self._tz_value() if hasattr(self, "tz_cb") else None
 
@@ -335,7 +338,9 @@ class PerformanceTab(tk.Frame):
                                          account_puuid=account)
 
         self.loading.configure(text="Loading performance…")
-        self.app.run_bg(work, self._apply, self._error)
+        self.app.run_bg(work,
+                        lambda payload: self._apply(payload, generation),
+                        lambda error: self._error(error, generation))
 
     def _on_account(self, _evt=None) -> None:
         selection = self.account_cb.current()
@@ -350,14 +355,18 @@ class PerformanceTab(tk.Frame):
             return
         PlayerProfileDialog(self.app, puuid)
 
-    def _error(self, err: str) -> None:
+    def _error(self, err: str, generation: int | None = None) -> None:
+        if generation is not None and generation != self._refresh_generation:
+            return
         # the label is unpacked after the first successful load — re-pack it,
         # or later failures (e.g. account-switch errors) are invisible
         self.loading.configure(text=f"Failed to load: {err.splitlines()[-1]}",
                                fg=LOSS)
         self.loading.pack(pady=24)
 
-    def _apply(self, payload: dict) -> None:
+    def _apply(self, payload: dict, generation: int | None = None) -> None:
+        if generation is not None and generation != self._refresh_generation:
+            return
         self._last_payload = payload
         if payload.get("error"):
             self.loading.configure(text=payload["error"], fg=LOSS)

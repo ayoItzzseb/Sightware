@@ -9,29 +9,9 @@ from tkinter import ttk
 from ..theme import (AMBER, BG, BG_RAISED, CARD, ORANGE, RED, TEAL, TEXT,
                    TEXT_DIM, TEXT_FAINT, WIN, LOSS)
 from ..widgets import (DataTable, Column, ScrollFrame, StatCard, section_title)
+from ..task_runner import RequestGate
+import encounter_notes
 
-
-def _notes_file():
-    import os
-    base = os.environ.get("VALTIX_DATA_DIR") or os.path.join(
-        os.path.dirname(os.path.abspath(__file__)), "..", "backend", "data")
-    return os.path.join(base, "encounter-notes.json")
-
-
-def _load_notes():
-    import json
-    try:
-        with open(_notes_file(), "r", encoding="utf-8") as f:
-            return json.load(f)
-    except Exception:
-        return {}
-
-
-def _save_notes(notes):
-    import json, os
-    os.makedirs(os.path.dirname(_notes_file()), exist_ok=True)
-    with open(_notes_file(), "w", encoding="utf-8") as f:
-        json.dump(notes, f, indent=2)
 
 from ..dialogs import PlayerProfileDialog
 
@@ -55,6 +35,7 @@ class EncountersTab(tk.Frame):
         self.core = app.core
         self._loaded_once = False
         self._scope = "current"
+        self._refresh_gate = RequestGate()
 
         top = tk.Frame(self, bg=BG)
         top.pack(fill="x", padx=16, pady=(12, 4))
@@ -129,7 +110,15 @@ class EncountersTab(tk.Frame):
             return self.core.encounters(scope=scope)
 
         self.loading.configure(text="Loading encounters…", fg=TEXT_DIM)
-        self.app.run_bg(work, self._apply, self._error)
+        token = self._refresh_gate.next()
+        self.app.run_bg(
+            work,
+            lambda payload: (self._apply(payload)
+                             if self._refresh_gate.is_current(token)
+                             and self.winfo_exists() else None),
+            lambda error: (self._error(error)
+                           if self._refresh_gate.is_current(token)
+                           and self.winfo_exists() else None))
 
     def _error(self, err: str) -> None:
         self.loading.configure(text=f"Failed: {err.splitlines()[-1]}", fg=LOSS)
@@ -147,7 +136,7 @@ class EncountersTab(tk.Frame):
             text=("refreshing in background…" if payload.get("refreshing")
                   else f"scope: {payload.get('scope', self._scope)}"))
 
-        notes = _load_notes()
+        notes = encounter_notes.all()
         rows = []
         for p in players:
             with_n = p.get("withCount") or 0
@@ -212,9 +201,8 @@ class EncountersTab(tk.Frame):
             return
         data = row.get("data") or {}
         name = (row.get("cells") or {}).get("name") or data.get("name") or ""
-        notes = _load_notes()
         key = (data.get("puuid") or name).lower()
-        current = notes.get(key, "")
+        current = encounter_notes.get(key)
         dlg = tk.Toplevel(self)
         dlg.title(f"Note - {name}")
         dlg.configure(bg=BG)
@@ -226,9 +214,12 @@ class EncountersTab(tk.Frame):
         txt.insert("1.0", current)
 
         def save(_e=None):
-            notes[key] = txt.get("1.0", "end").strip()
-            _save_notes(notes)
+            if not encounter_notes.set_note(key, txt.get("1.0", "end")):
+                self.app.toast.show("Couldn't save this note. Your previous note was kept.",
+                                    kind="error")
+                return
             dlg.destroy()
+            self.app.toast.show("Encounter note saved.", kind="ok")
             self.refresh()
         ttk.Button(dlg, text="Save note", style="Accent.TButton",
                    command=save).pack(pady=(0, 14))
@@ -242,7 +233,7 @@ class EncountersTab(tk.Frame):
         if not dest:
             return
         import csv as csvmod
-        notes = _load_notes()
+        notes = encounter_notes.all()
         players = getattr(self, "_players", []) or []
         rows = []
         for p in players:
