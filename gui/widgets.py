@@ -1055,6 +1055,8 @@ class ImageCache:
 
     MAX_MEM = 350
     MAX_FAILURES = 512
+    MAX_DOWNLOAD_WORKERS = 3
+    MAX_PENDING_DOWNLOADS = 24
     RETRY_BASE_S = 5.0
     RETRY_MAX_S = 300.0
 
@@ -1069,6 +1071,12 @@ class ImageCache:
         self._subscribers: dict[str, list] = {}
         self._failures: OrderedDict[str, tuple[int, float]] = OrderedDict()
         self._lock = threading.Lock()
+        self._closed = False
+        self._download_slots = threading.BoundedSemaphore(
+            self.MAX_PENDING_DOWNLOADS)
+        self._download_pool = ThreadPoolExecutor(
+            max_workers=self.MAX_DOWNLOAD_WORKERS,
+            thread_name_prefix="sightware-art")
         try:
             self.cache_dir.mkdir(parents=True, exist_ok=True)
         except OSError:
@@ -1093,6 +1101,8 @@ class ImageCache:
             return None
         key = f"{url}@{target}"
         with self._lock:
+            if self._closed:
+                return None
             hit = self._mem.get(key)
             if hit:
                 self._mem.move_to_end(key)
@@ -1119,17 +1129,35 @@ class ImageCache:
             except OSError:
                 pass
         with self._lock:
-            if url in self._inflight:
+            if self._closed or url in self._inflight:
+                return None
+            if not self._download_slots.acquire(blocking=False):
                 return None
             self._inflight.add(url)
-        threading.Thread(target=self._download, args=(url, path), daemon=True,
-                         name="art-dl").start()
+        try:
+            future = self._download_pool.submit(self._download, url, path)
+        except RuntimeError:
+            with self._lock:
+                self._inflight.discard(url)
+            self._download_slots.release()
+            return None
+        future.add_done_callback(
+            lambda done, u=url: self._download_finished(u, done))
         return None
+
+    def _download_finished(self, url: str, future) -> None:
+        if future.cancelled():
+            with self._lock:
+                self._inflight.discard(url)
+                self._subscribers.pop(url, None)
+        self._download_slots.release()
 
     def when_ready(self, url: str | None, callback) -> None:
         if not self._valid_art_url(url):
             return
         with self._lock:
+            if self._closed:
+                return
             subs = self._subscribers.setdefault(url, [])
             if len(subs) < 8:  # cap: repeated refreshes must not pile up
                 subs.append(callback)
@@ -1208,10 +1236,20 @@ class ImageCache:
         with self._lock:
             self._inflight.discard(url)
             self._failures.pop(url, None)
+            if self._closed:
+                self._subscribers.pop(url, None)
+                return
             subs = self._subscribers.pop(url, [])
-        self._post(lambda: self._notify(url, path, subs))
+        try:
+            self._post(lambda: self._notify(url, path, subs))
+        except Exception:
+            # The Tk root may already have been destroyed during shutdown.
+            pass
 
     def _notify(self, url: str, path: Path, subs: list) -> None:
+        with self._lock:
+            if self._closed:
+                return
         if not subs:
             return
         try:
@@ -1224,6 +1262,28 @@ class ImageCache:
                 cb(photo)
             except Exception:
                 pass
+
+    def diagnostics(self) -> dict:
+        """Return bounded cache counters for tests and troubleshooting."""
+        with self._lock:
+            return {
+                "memory_entries": len(self._mem),
+                "inflight_downloads": len(self._inflight),
+                "failed_urls": len(self._failures),
+                "closed": self._closed,
+                "download_workers": self.MAX_DOWNLOAD_WORKERS,
+                "download_capacity": self.MAX_PENDING_DOWNLOADS,
+            }
+
+    def shutdown(self) -> None:
+        """Stop accepting image work and cancel downloads that have not started."""
+        with self._lock:
+            if self._closed:
+                return
+            self._closed = True
+            self._subscribers.clear()
+            self._mem.clear()
+        self._download_pool.shutdown(wait=False, cancel_futures=True)
 
     def clear_images_all(self) -> None:
         """Drop every cached image (called when the loadArt setting flips)."""
