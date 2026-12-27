@@ -219,6 +219,7 @@ class EncountersTab(tk.Frame):
                                     kind="error")
                 return
             dlg.destroy()
+            self.app.toast.show("Encounter note saved.", kind="ok")
             self.refresh()
         ttk.Button(dlg, text="Save note", style="Accent.TButton",
                    command=save).pack(pady=(0, 14))
