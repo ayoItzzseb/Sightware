@@ -573,14 +573,17 @@ def main() -> None:
         check("compressed preset archive size is bounded", bool(result.get("error")))
 
     import vconstants
+    check("source application version matches canonical VERSION file",
+          vconstants.APP_VERSION == (ROOT / "VERSION").read_text(encoding="utf-8").strip()
+          == "5.0.0")
     with tempfile.TemporaryDirectory(prefix="sightware-version-") as bundle_dir:
-        Path(bundle_dir, "VERSION").write_text("9.8.7\n", encoding="utf-8")
+        Path(bundle_dir, "VERSION").write_text("5.0.0\n", encoding="utf-8")
         old_frozen = getattr(vconstants.sys, "frozen", None)
         old_meipass = getattr(vconstants.sys, "_MEIPASS", None)
         try:
             vconstants.sys.frozen = True
             vconstants.sys._MEIPASS = bundle_dir
-            check("frozen version read from bundle", vconstants._read_version() == "9.8.7")
+            check("frozen version read from bundle", vconstants._read_version() == "5.0.0")
         finally:
             if old_frozen is None:
                 delattr(vconstants.sys, "frozen")
