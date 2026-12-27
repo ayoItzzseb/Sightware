@@ -205,7 +205,59 @@ def check_display_recovery() -> None:
     check("failed profile mode does not start revert countdown", True)
 
 
+def check_atomic_json_writes() -> None:
+    import crosshair_store
+    import display_engine
+
+    def assert_failed_write_preserves_file(label, target, module, writer):
+        original = b'{"previous": true}'
+        target.write_bytes(original)
+        replace = module.os.replace
+
+        def fail_replace(_source, _destination):
+            raise OSError("simulated atomic replacement failure")
+
+        module.os.replace = fail_replace
+        try:
+            try:
+                writer()
+            except OSError:
+                failed = True
+            else:
+                failed = False
+        finally:
+            module.os.replace = replace
+
+        check(f"{label} keeps previous data when replacement fails",
+              failed and target.read_bytes() == original)
+        leftovers = list(target.parent.glob("*.tmp")) + list(target.parent.glob(".*.tmp"))
+        check(f"{label} removes temporary files after failure", not leftovers)
+
+    with tempfile.TemporaryDirectory(prefix="sightware-atomic-json-") as temp_dir:
+        crosshair_path = Path(temp_dir, "crosshair.json")
+        assert_failed_write_preserves_file(
+            "crosshair store", crosshair_path, crosshair_store,
+            lambda: crosshair_store._write(str(crosshair_path), {"new": True}))
+        crosshair_store._write(str(crosshair_path), {"saved": True})
+        check("crosshair store writes valid replacement",
+              json.loads(crosshair_path.read_text(encoding="utf-8")) == {"saved": True})
+
+        display_path = Path(temp_dir, "display-profiles.json")
+        previous_profiles_path = display_engine._PROFILES
+        display_engine._PROFILES = str(display_path)
+        try:
+            assert_failed_write_preserves_file(
+                "display profile store", display_path, display_engine,
+                lambda: display_engine._write_profiles_raw({"new": True}))
+            display_engine._write_profiles_raw({"saved": True})
+            check("display profile store writes valid replacement",
+                  json.loads(display_path.read_text(encoding="utf-8")) == {"saved": True})
+        finally:
+            display_engine._PROFILES = previous_profiles_path
+
+
 def main() -> None:
+    check_atomic_json_writes()
     check_future_store("history", "rr_history.json", 99)
     check_future_store("encounter_log", "encounters.json", 99)
     check_future_store("session_tracker", "sessions.json", 99)
