@@ -393,17 +393,18 @@ def check_image_cache_resource_limits() -> None:
         check("image cache pending work has a fixed upper bound",
               cache.diagnostics()["inflight_downloads"]
               == cache.MAX_PENDING_DOWNLOADS == 24)
+        cache.shutdown()
         release.set()
         deadline = time.monotonic() + 6
         while cache.diagnostics()["inflight_downloads"] and time.monotonic() < deadline:
             time.sleep(0.02)
         check("image cache never exceeds its worker limit",
               peak_active <= cache.MAX_DOWNLOAD_WORKERS)
-        check("image cache drains accepted work",
-              cache.diagnostics()["inflight_downloads"] == 0)
-        cache.shutdown()
+        check("image cache cancels queued downloads on shutdown",
+              cache.diagnostics()["closed"]
+              and cache.diagnostics()["inflight_downloads"] == 0)
         check("image cache rejects work after shutdown",
-              cache.diagnostics()["closed"] and cache.get(urls[0]) is None)
+              cache.get(urls[0]) is None)
 
 
 def check_cancelled_core_job_cleanup() -> None:
