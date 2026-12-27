@@ -86,16 +86,25 @@ class AppCore:
             self._background_closed = True
         self._background_pool.shutdown(wait=False, cancel_futures=True)
 
-    def _submit_background(self, work):
-        """Submit a best-effort service job to the bounded core worker pool."""
+    def _submit_background(self, work, on_cancel=None):
+        """Submit a best-effort job and release reservations if it is cancelled."""
         with self._background_lock:
             if self._background_closed:
                 return None
             try:
-                return self._background_pool.submit(work)
+                future = self._background_pool.submit(work)
             except RuntimeError:
                 LOG.warning("Background service pool rejected a task during shutdown")
                 return None
+        if on_cancel is not None:
+            def release_cancelled(done):
+                if done.cancelled():
+                    try:
+                        on_cancel()
+                    except Exception:
+                        LOG.exception("Cancelled background job cleanup failed")
+            future.add_done_callback(release_cancelled)
+        return future
 
     # ── helpers (ported from app.py) ────────────────────────────
     def _history_enabled(self) -> bool:
@@ -461,11 +470,16 @@ class AppCore:
                     with self._jobs_lock:
                         self._encounter_jobs.discard(owner)
 
-            if should_start and self._submit_background(refresh_encounters) is None:
-                # A concurrent shutdown can reject the submission after the
-                # job key was reserved. Release it so a later start can retry.
-                with self._jobs_lock:
-                    self._encounter_jobs.discard(owner)
+            if should_start:
+                def release_encounter_job():
+                    with self._jobs_lock:
+                        self._encounter_jobs.discard(owner)
+
+                if self._submit_background(
+                        refresh_encounters, on_cancel=release_encounter_job) is None:
+                    # A concurrent shutdown can reject submission after the
+                    # job key was reserved.
+                    release_encounter_job()
         scope = "all" if scope == "all" else "current"
         players = (encounter_log.get_all_accounts(owner) if scope == "all"
                    else encounter_log.get_all(owner))
@@ -526,9 +540,13 @@ class AppCore:
                             finally:
                                 with self._history_jobs_lock:
                                     self._history_jobs.discard(puuid)
-                        if self._submit_background(refresh_history) is None:
+                        def release_history_job():
                             with self._history_jobs_lock:
                                 self._history_jobs.discard(puuid)
+
+                        if self._submit_background(
+                                refresh_history, on_cancel=release_history_job) is None:
+                            release_history_job()
             except Exception:
                 LOG.exception("rr history refresh failed")
         return history.payload(puuid, timezone_name)
@@ -575,9 +593,14 @@ class AppCore:
                     with self._performance_lock:
                         self._performance_jobs.discard(owner)
 
-            if start_refresh and self._submit_background(refresh_account) is None:
-                with self._performance_lock:
-                    self._performance_jobs.discard(owner)
+            if start_refresh:
+                def release_performance_job():
+                    with self._performance_lock:
+                        self._performance_jobs.discard(owner)
+
+                if self._submit_background(
+                        refresh_account, on_cancel=release_performance_job) is None:
+                    release_performance_job()
         payload = history.payload(owner, timezone_name)
         if owner and owner == current:
             session_tracker.ensure_active(owner, payload.get("summary", {}))
