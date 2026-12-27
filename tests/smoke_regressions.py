@@ -331,7 +331,25 @@ def check_architecture_helpers() -> None:
         encounter_notes._STORE.update(original_store)
 
 
+def check_ui_navigation_helpers() -> None:
+    from gui.navigation import move_selection
+
+    check("palette navigation starts at first result",
+          move_selection(None, 4, 1) == 0)
+    check("palette navigation starts at last result when moving up",
+          move_selection(None, 4, -1) == 3)
+    check("palette navigation advances from current selection",
+          move_selection(1, 4, 1) == 2)
+    check("palette navigation clamps at final result",
+          move_selection(3, 4, 1) == 3)
+    check("palette navigation clamps at first result",
+          move_selection(0, 4, -1) == 0)
+    check("palette navigation handles empty results",
+          move_selection(None, 0, 1) is None)
+
+
 def main() -> None:
+    check_ui_navigation_helpers()
     check_atomic_json_writes()
     check_architecture_helpers()
     check_future_store("history", "rr_history.json", 99)
