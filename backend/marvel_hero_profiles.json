@@ -1,0 +1,545 @@
+{
+  "schema_version": 1,
+  "snapshot": "Season 11.5",
+  "verified_on": "2027-01-02",
+  "count": 56,
+  "sources": [
+    "https://www.marvelrivals.com/heroes/",
+    "https://www.marvelrivals.com/heroes/teamup.html"
+  ],
+  "notes": [
+    "Original high-level hero summaries and broad gameplay-focus labels.",
+    "Does not reproduce move descriptions, detailed combat instructions, character art or voice lines.",
+    "Team-Up partner names are resolved from the separate Team-Up catalog at runtime."
+  ],
+  "allowed_focus_tags": [
+    "frontline",
+    "protection",
+    "mobility",
+    "healing",
+    "team-support",
+    "recovery",
+    "space-control",
+    "area-control",
+    "disruption",
+    "transformation",
+    "sustain",
+    "constructs",
+    "stealth",
+    "awareness",
+    "utility",
+    "flexible-role",
+    "agility",
+    "positioning"
+  ],
+  "profiles": [
+    {
+      "hero_id": "angela",
+      "summary": "A mobile Vanguard whose profile blends frontline presence with ally protection and flexible positioning.",
+      "focus_tags": [
+        "frontline",
+        "mobility",
+        "protection"
+      ]
+    },
+    {
+      "hero_id": "captain-america",
+      "summary": "A frontline Vanguard centered on ally protection, movement and dependable team presence.",
+      "focus_tags": [
+        "frontline",
+        "protection",
+        "mobility"
+      ]
+    },
+    {
+      "hero_id": "devil-dinosaur",
+      "summary": "A high-presence Vanguard built around frontline space control and team protection.",
+      "focus_tags": [
+        "frontline",
+        "space-control",
+        "protection"
+      ]
+    },
+    {
+      "hero_id": "doctor-strange",
+      "summary": "A protective Vanguard who combines team shielding with utility and positioning.",
+      "focus_tags": [
+        "protection",
+        "team-support",
+        "space-control"
+      ]
+    },
+    {
+      "hero_id": "dracula",
+      "summary": "A resilient Vanguard with self-sustain and strong frontline staying power.",
+      "focus_tags": [
+        "frontline",
+        "sustain",
+        "recovery"
+      ]
+    },
+    {
+      "hero_id": "emma-frost",
+      "summary": "A flexible Vanguard whose style shifts between defensive presence and close-range utility.",
+      "focus_tags": [
+        "frontline",
+        "protection",
+        "transformation"
+      ]
+    },
+    {
+      "hero_id": "groot",
+      "summary": "A space-controlling Vanguard who shapes the battlefield with protective structures.",
+      "focus_tags": [
+        "frontline",
+        "constructs",
+        "area-control",
+        "protection"
+      ]
+    },
+    {
+      "hero_id": "the-hood",
+      "summary": "A flexible Vanguard with self-protection and transformation-oriented utility.",
+      "focus_tags": [
+        "frontline",
+        "protection",
+        "transformation"
+      ]
+    },
+    {
+      "hero_id": "hulk",
+      "summary": "A transforming Vanguard with high durability and protective team utility.",
+      "focus_tags": [
+        "frontline",
+        "protection",
+        "transformation"
+      ]
+    },
+    {
+      "hero_id": "magneto",
+      "summary": "A protective Vanguard who excels at defensive positioning and area control.",
+      "focus_tags": [
+        "frontline",
+        "protection",
+        "area-control"
+      ]
+    },
+    {
+      "hero_id": "peni-parker",
+      "summary": "A defensive Vanguard who builds a protective area around allies.",
+      "focus_tags": [
+        "frontline",
+        "constructs",
+        "protection",
+        "area-control"
+      ]
+    },
+    {
+      "hero_id": "rogue",
+      "summary": "A Vanguard with adaptable frontline presence and flexible utility.",
+      "focus_tags": [
+        "frontline",
+        "sustain",
+        "flexible-role"
+      ]
+    },
+    {
+      "hero_id": "the-thing",
+      "summary": "A sturdy Vanguard focused on frontline protection and ally support.",
+      "focus_tags": [
+        "frontline",
+        "protection",
+        "team-support"
+      ]
+    },
+    {
+      "hero_id": "thor",
+      "summary": "A durable Vanguard with flexible movement and strong area presence.",
+      "focus_tags": [
+        "frontline",
+        "mobility",
+        "area-control"
+      ]
+    },
+    {
+      "hero_id": "venom",
+      "summary": "A self-sustaining Vanguard with high mobility and frontline presence.",
+      "focus_tags": [
+        "frontline",
+        "mobility",
+        "sustain"
+      ]
+    },
+    {
+      "hero_id": "black-cat",
+      "summary": "A mobile Duelist with an opportunistic, utility-led profile and flexible positioning.",
+      "focus_tags": [
+        "mobility",
+        "disruption",
+        "utility"
+      ]
+    },
+    {
+      "hero_id": "black-panther",
+      "summary": "A fast-moving Duelist built around agility, repositioning and flexible approaches.",
+      "focus_tags": [
+        "mobility",
+        "agility",
+        "disruption"
+      ]
+    },
+    {
+      "hero_id": "black-widow",
+      "summary": "A Duelist focused on awareness, careful positioning and creating openings for the team.",
+      "focus_tags": [
+        "awareness",
+        "positioning",
+        "utility"
+      ]
+    },
+    {
+      "hero_id": "blade",
+      "summary": "A self-sustaining Duelist with a durable close-range profile and flexible movement.",
+      "focus_tags": [
+        "sustain",
+        "mobility",
+        "recovery"
+      ]
+    },
+    {
+      "hero_id": "cyclops",
+      "summary": "A team-oriented Duelist with group utility and an emphasis on controlling shared space.",
+      "focus_tags": [
+        "team-support",
+        "area-control",
+        "utility"
+      ]
+    },
+    {
+      "hero_id": "daredevil",
+      "summary": "A mobile Duelist with strong awareness, repositioning and disruption themes.",
+      "focus_tags": [
+        "mobility",
+        "awareness",
+        "disruption"
+      ]
+    },
+    {
+      "hero_id": "elsa-bloodstone",
+      "summary": "A Duelist built around adaptability, awareness and flexible positioning.",
+      "focus_tags": [
+        "awareness",
+        "mobility",
+        "utility"
+      ]
+    },
+    {
+      "hero_id": "gorr-the-god-butcher",
+      "summary": "A Duelist with a persistent presence and a focus on controlling surrounding space.",
+      "focus_tags": [
+        "area-control",
+        "sustain",
+        "space-control"
+      ]
+    },
+    {
+      "hero_id": "hawkeye",
+      "summary": "A Duelist focused on awareness, timing and deliberate positioning.",
+      "focus_tags": [
+        "awareness",
+        "positioning",
+        "utility"
+      ]
+    },
+    {
+      "hero_id": "hela",
+      "summary": "A Duelist with strong area presence and flexible repositioning options.",
+      "focus_tags": [
+        "area-control",
+        "mobility",
+        "utility"
+      ]
+    },
+    {
+      "hero_id": "human-torch",
+      "summary": "A mobile Duelist with broad area presence and flexible team utility.",
+      "focus_tags": [
+        "mobility",
+        "area-control",
+        "utility"
+      ]
+    },
+    {
+      "hero_id": "iron-fist",
+      "summary": "A highly mobile Duelist built around agility and a self-sustaining profile.",
+      "focus_tags": [
+        "mobility",
+        "agility",
+        "sustain"
+      ]
+    },
+    {
+      "hero_id": "iron-man",
+      "summary": "A mobile Duelist with flexible positioning and broad area influence.",
+      "focus_tags": [
+        "mobility",
+        "area-control",
+        "utility"
+      ]
+    },
+    {
+      "hero_id": "magik",
+      "summary": "A mobile Duelist with transformation and repositioning themes.",
+      "focus_tags": [
+        "mobility",
+        "transformation",
+        "disruption"
+      ]
+    },
+    {
+      "hero_id": "mister-fantastic",
+      "summary": "A flexible Duelist with adaptive positioning and team utility.",
+      "focus_tags": [
+        "mobility",
+        "team-support",
+        "flexible-role"
+      ]
+    },
+    {
+      "hero_id": "moon-knight",
+      "summary": "A Duelist with strong area presence, disruption and repositioning options.",
+      "focus_tags": [
+        "area-control",
+        "mobility",
+        "disruption"
+      ]
+    },
+    {
+      "hero_id": "namor",
+      "summary": "A Duelist whose summoned support helps establish zones and influence shared space.",
+      "focus_tags": [
+        "constructs",
+        "area-control",
+        "space-control"
+      ]
+    },
+    {
+      "hero_id": "phoenix",
+      "summary": "A Duelist with transformation and area-control themes.",
+      "focus_tags": [
+        "transformation",
+        "area-control",
+        "utility"
+      ]
+    },
+    {
+      "hero_id": "psylocke",
+      "summary": "A mobile Duelist with stealth and repositioning themes.",
+      "focus_tags": [
+        "mobility",
+        "stealth",
+        "disruption"
+      ]
+    },
+    {
+      "hero_id": "the-punisher",
+      "summary": "A Duelist with an information-led profile and straightforward team utility.",
+      "focus_tags": [
+        "awareness",
+        "team-support",
+        "utility"
+      ]
+    },
+    {
+      "hero_id": "scarlet-witch",
+      "summary": "A Duelist with disruptive utility and a strong area presence.",
+      "focus_tags": [
+        "disruption",
+        "area-control",
+        "utility"
+      ]
+    },
+    {
+      "hero_id": "spider-man",
+      "summary": "A fast-moving Duelist with strong mobility and flexible positioning.",
+      "focus_tags": [
+        "mobility",
+        "agility",
+        "disruption"
+      ]
+    },
+    {
+      "hero_id": "squirrel-girl",
+      "summary": "A Duelist with area presence and space-control themes.",
+      "focus_tags": [
+        "area-control",
+        "space-control",
+        "utility"
+      ]
+    },
+    {
+      "hero_id": "star-lord",
+      "summary": "A mobile Duelist with flexible positioning and fast-paced utility.",
+      "focus_tags": [
+        "mobility",
+        "agility",
+        "utility"
+      ]
+    },
+    {
+      "hero_id": "storm",
+      "summary": "A Duelist who supports nearby teammates and influences surrounding space.",
+      "focus_tags": [
+        "team-support",
+        "area-control",
+        "space-control"
+      ]
+    },
+    {
+      "hero_id": "winter-soldier",
+      "summary": "A Duelist with utility-driven control and a strong midline presence.",
+      "focus_tags": [
+        "disruption",
+        "area-control",
+        "utility"
+      ]
+    },
+    {
+      "hero_id": "wolverine",
+      "summary": "A self-sustaining Duelist with strong mobility and a durable profile.",
+      "focus_tags": [
+        "sustain",
+        "mobility",
+        "recovery"
+      ]
+    },
+    {
+      "hero_id": "adam-warlock",
+      "summary": "A team-centered Strategist focused on recovery, ally support and keeping a coordinated group together.",
+      "focus_tags": [
+        "healing",
+        "team-support",
+        "recovery"
+      ]
+    },
+    {
+      "hero_id": "cloak-and-dagger",
+      "summary": "A flexible Strategist whose two forms balance recovery, protection and team utility.",
+      "focus_tags": [
+        "healing",
+        "protection",
+        "transformation",
+        "team-support"
+      ]
+    },
+    {
+      "hero_id": "gambit",
+      "summary": "A support-minded Strategist who blends team utility, recovery and area influence.",
+      "focus_tags": [
+        "team-support",
+        "healing",
+        "area-control"
+      ]
+    },
+    {
+      "hero_id": "invisible-woman",
+      "summary": "A protective Strategist who supports allies through recovery and defensive utility.",
+      "focus_tags": [
+        "healing",
+        "protection",
+        "team-support"
+      ]
+    },
+    {
+      "hero_id": "jeff-the-land-shark",
+      "summary": "A playful Strategist centered on healing, recovery and team utility.",
+      "focus_tags": [
+        "healing",
+        "recovery",
+        "team-support"
+      ]
+    },
+    {
+      "hero_id": "jubilee",
+      "summary": "A Strategist with a utility-focused profile and team-enabling options.",
+      "focus_tags": [
+        "team-support",
+        "area-control",
+        "mobility"
+      ]
+    },
+    {
+      "hero_id": "loki",
+      "summary": "A utility-rich Strategist built around misdirection, adaptability and team support.",
+      "focus_tags": [
+        "disruption",
+        "team-support",
+        "transformation"
+      ]
+    },
+    {
+      "hero_id": "luna-snow",
+      "summary": "A Strategist focused on recovery and helping the team control surrounding space.",
+      "focus_tags": [
+        "healing",
+        "team-support",
+        "area-control"
+      ]
+    },
+    {
+      "hero_id": "mantis",
+      "summary": "A healing-focused Strategist who supports ally recovery and team coordination.",
+      "focus_tags": [
+        "healing",
+        "team-support",
+        "recovery"
+      ]
+    },
+    {
+      "hero_id": "nightcrawler",
+      "summary": "A highly mobile Strategist with repositioning and group utility themes.",
+      "focus_tags": [
+        "mobility",
+        "team-support",
+        "disruption"
+      ]
+    },
+    {
+      "hero_id": "rocket-raccoon",
+      "summary": "A Strategist with recovery, team support and flexible utility.",
+      "focus_tags": [
+        "healing",
+        "team-support",
+        "utility"
+      ]
+    },
+    {
+      "hero_id": "ultron",
+      "summary": "A Strategist with team support, recovery and broad utility.",
+      "focus_tags": [
+        "healing",
+        "team-support",
+        "recovery"
+      ]
+    },
+    {
+      "hero_id": "white-fox",
+      "summary": "A Strategist built around recovery, ally support and flexible utility.",
+      "focus_tags": [
+        "healing",
+        "team-support",
+        "mobility"
+      ]
+    },
+    {
+      "hero_id": "deadpool",
+      "summary": "A flexible hero with a different role profile across Vanguard, Duelist and Strategist.",
+      "focus_tags": [
+        "flexible-role",
+        "mobility",
+        "transformation",
+        "utility"
+      ]
+    }
+  ]
+}
