@@ -135,6 +135,7 @@ def catalog_info() -> dict:
         "flexible_hero_count": sum(
             1 for hero in _CATALOG["heroes"] if len(hero["roles"]) > 1),
         "team_up_count": len(_TEAM_UPS),
+        "profile_count": len(_HERO_PROFILES),
     }
 
 
@@ -391,3 +392,99 @@ def get_available_team_ups(hero_ids: Any) -> list[dict]:
         dict(item) for item in _TEAM_UPS
         if item["hero_id"] in selected and item["partner_id"] in selected
     ]
+
+
+
+_PROFILE_CATALOG_NAME = "marvel_hero_profiles.json"
+_ALLOWED_PROFILE_TAGS = {
+    "frontline", "protection", "mobility", "healing", "team-support",
+    "recovery", "space-control", "area-control", "disruption",
+    "transformation", "sustain", "constructs", "stealth", "awareness",
+    "utility", "flexible-role", "agility", "positioning",
+}
+
+
+def _profile_catalog_path() -> Path:
+    """Resolve the hero-profile data in source and PyInstaller layouts."""
+    frozen_root = getattr(__import__("sys"), "_MEIPASS", None)
+    if frozen_root:
+        candidate = Path(frozen_root) / _PROFILE_CATALOG_NAME
+        if candidate.is_file():
+            return candidate
+    return Path(__file__).resolve().with_name(_PROFILE_CATALOG_NAME)
+
+
+def _load_profile_catalog() -> list[dict]:
+    path = _profile_catalog_path()
+    try:
+        with path.open("r", encoding="utf-8") as handle:
+            payload = json.load(handle)
+    except (OSError, json.JSONDecodeError) as exc:
+        raise CatalogError(f"Could not load the bundled hero profiles: {exc}") from exc
+
+    if not isinstance(payload, dict):
+        raise CatalogError("The bundled hero-profile catalog has an unsupported format.")
+    records = payload.get("profiles")
+    if (payload.get("schema_version") != 1 or not isinstance(records, list)
+            or len(records) != len(_HERO_BY_ID)
+            or payload.get("count") != len(records)):
+        raise CatalogError("The bundled hero-profile catalog has an unsupported format.")
+
+    clean: list[dict] = []
+    seen: set[str] = set()
+    for item in records:
+        if not isinstance(item, dict):
+            raise CatalogError("The hero-profile catalog contains an invalid entry.")
+        hero_id = str(item.get("hero_id") or "").strip()
+        summary = str(item.get("summary") or "").strip()
+        tags = item.get("focus_tags")
+        if (hero_id not in _HERO_BY_ID or hero_id in seen
+                or len(summary) < 20 or len(summary) > 180
+                or any(ord(char) < 32 for char in summary)
+                or not isinstance(tags, list) or not tags
+                or any(tag not in _ALLOWED_PROFILE_TAGS for tag in tags)
+                or len(tags) != len(set(tags))):
+            raise CatalogError("The hero-profile catalog contains an invalid or duplicate profile.")
+        seen.add(hero_id)
+        clean.append({
+            "hero_id": hero_id,
+            "summary": summary,
+            "focus_tags": list(tags),
+        })
+    if seen != set(_HERO_BY_ID):
+        raise CatalogError("The hero-profile catalog does not cover the full hero roster.")
+    clean.sort(key=lambda item: _HERO_BY_ID[item["hero_id"]]["name"].casefold())
+    return clean
+
+
+_HERO_PROFILES = _load_profile_catalog()
+_HERO_PROFILE_BY_ID = {item["hero_id"]: item for item in _HERO_PROFILES}
+
+
+def get_hero_profile(hero_id: str) -> dict | None:
+    """Return a hero profile with its role and all associated Team-Up options."""
+    key = str(hero_id or "").strip()
+    hero = _HERO_BY_ID.get(key)
+    profile = _HERO_PROFILE_BY_ID.get(key)
+    if hero is None or profile is None:
+        return None
+    pairings = search_team_ups(hero_id=key)
+    team_ups = []
+    for item in pairings:
+        other_id = (
+            item["partner_id"] if item["hero_id"] == key else item["hero_id"]
+        )
+        team_ups.append({
+            "id": item["id"],
+            "name": item["name"],
+            "partner_id": other_id,
+            "partner_name": _HERO_BY_ID[other_id]["name"],
+        })
+    return {
+        "hero_id": key,
+        "name": hero["name"],
+        "roles": list(hero["roles"]),
+        "summary": profile["summary"],
+        "focus_tags": list(profile["focus_tags"]),
+        "team_ups": team_ups,
+    }
