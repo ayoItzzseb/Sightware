@@ -1,0 +1,411 @@
+{
+  "schema_version": 1,
+  "snapshot": "Season 11.5",
+  "verified_on": "2027-01-02",
+  "sources": [
+    "https://www.marvelrivals.com/heroes/",
+    "https://www.exitlag.com/blog/marvel-rivals-all-characters/"
+  ],
+  "notes": [
+    "56 unique heroes in the Season 11.5 snapshot.",
+    "Deadpool is represented once with all three role variants.",
+    "Cloak & Dagger and Devil Dinosaur are each represented as one selectable hero.",
+    "The unreleased Doctor Doom is not included in this snapshot."
+  ],
+  "heroes": [
+    {
+      "id": "angela",
+      "name": "Angela",
+      "roles": [
+        "Vanguard"
+      ]
+    },
+    {
+      "id": "captain-america",
+      "name": "Captain America",
+      "roles": [
+        "Vanguard"
+      ]
+    },
+    {
+      "id": "devil-dinosaur",
+      "name": "Devil Dinosaur",
+      "roles": [
+        "Vanguard"
+      ]
+    },
+    {
+      "id": "doctor-strange",
+      "name": "Doctor Strange",
+      "roles": [
+        "Vanguard"
+      ]
+    },
+    {
+      "id": "dracula",
+      "name": "Dracula",
+      "roles": [
+        "Vanguard"
+      ]
+    },
+    {
+      "id": "emma-frost",
+      "name": "Emma Frost",
+      "roles": [
+        "Vanguard"
+      ]
+    },
+    {
+      "id": "groot",
+      "name": "Groot",
+      "roles": [
+        "Vanguard"
+      ]
+    },
+    {
+      "id": "the-hood",
+      "name": "The Hood",
+      "roles": [
+        "Vanguard"
+      ]
+    },
+    {
+      "id": "hulk",
+      "name": "Hulk",
+      "roles": [
+        "Vanguard"
+      ]
+    },
+    {
+      "id": "magneto",
+      "name": "Magneto",
+      "roles": [
+        "Vanguard"
+      ]
+    },
+    {
+      "id": "peni-parker",
+      "name": "Peni Parker",
+      "roles": [
+        "Vanguard"
+      ]
+    },
+    {
+      "id": "rogue",
+      "name": "Rogue",
+      "roles": [
+        "Vanguard"
+      ]
+    },
+    {
+      "id": "the-thing",
+      "name": "The Thing",
+      "roles": [
+        "Vanguard"
+      ]
+    },
+    {
+      "id": "thor",
+      "name": "Thor",
+      "roles": [
+        "Vanguard"
+      ]
+    },
+    {
+      "id": "venom",
+      "name": "Venom",
+      "roles": [
+        "Vanguard"
+      ]
+    },
+    {
+      "id": "black-cat",
+      "name": "Black Cat",
+      "roles": [
+        "Duelist"
+      ]
+    },
+    {
+      "id": "black-panther",
+      "name": "Black Panther",
+      "roles": [
+        "Duelist"
+      ]
+    },
+    {
+      "id": "black-widow",
+      "name": "Black Widow",
+      "roles": [
+        "Duelist"
+      ]
+    },
+    {
+      "id": "blade",
+      "name": "Blade",
+      "roles": [
+        "Duelist"
+      ]
+    },
+    {
+      "id": "cyclops",
+      "name": "Cyclops",
+      "roles": [
+        "Duelist"
+      ]
+    },
+    {
+      "id": "daredevil",
+      "name": "Daredevil",
+      "roles": [
+        "Duelist"
+      ]
+    },
+    {
+      "id": "elsa-bloodstone",
+      "name": "Elsa Bloodstone",
+      "roles": [
+        "Duelist"
+      ]
+    },
+    {
+      "id": "gorr-the-god-butcher",
+      "name": "Gorr the God Butcher",
+      "roles": [
+        "Duelist"
+      ]
+    },
+    {
+      "id": "hawkeye",
+      "name": "Hawkeye",
+      "roles": [
+        "Duelist"
+      ]
+    },
+    {
+      "id": "hela",
+      "name": "Hela",
+      "roles": [
+        "Duelist"
+      ]
+    },
+    {
+      "id": "human-torch",
+      "name": "Human Torch",
+      "roles": [
+        "Duelist"
+      ]
+    },
+    {
+      "id": "iron-fist",
+      "name": "Iron Fist",
+      "roles": [
+        "Duelist"
+      ]
+    },
+    {
+      "id": "iron-man",
+      "name": "Iron Man",
+      "roles": [
+        "Duelist"
+      ]
+    },
+    {
+      "id": "magik",
+      "name": "Magik",
+      "roles": [
+        "Duelist"
+      ]
+    },
+    {
+      "id": "mister-fantastic",
+      "name": "Mister Fantastic",
+      "roles": [
+        "Duelist"
+      ]
+    },
+    {
+      "id": "moon-knight",
+      "name": "Moon Knight",
+      "roles": [
+        "Duelist"
+      ]
+    },
+    {
+      "id": "namor",
+      "name": "Namor",
+      "roles": [
+        "Duelist"
+      ]
+    },
+    {
+      "id": "phoenix",
+      "name": "Phoenix",
+      "roles": [
+        "Duelist"
+      ]
+    },
+    {
+      "id": "psylocke",
+      "name": "Psylocke",
+      "roles": [
+        "Duelist"
+      ]
+    },
+    {
+      "id": "the-punisher",
+      "name": "The Punisher",
+      "roles": [
+        "Duelist"
+      ]
+    },
+    {
+      "id": "scarlet-witch",
+      "name": "Scarlet Witch",
+      "roles": [
+        "Duelist"
+      ]
+    },
+    {
+      "id": "spider-man",
+      "name": "Spider-Man",
+      "roles": [
+        "Duelist"
+      ]
+    },
+    {
+      "id": "squirrel-girl",
+      "name": "Squirrel Girl",
+      "roles": [
+        "Duelist"
+      ]
+    },
+    {
+      "id": "star-lord",
+      "name": "Star-Lord",
+      "roles": [
+        "Duelist"
+      ]
+    },
+    {
+      "id": "storm",
+      "name": "Storm",
+      "roles": [
+        "Duelist"
+      ]
+    },
+    {
+      "id": "winter-soldier",
+      "name": "Winter Soldier",
+      "roles": [
+        "Duelist"
+      ]
+    },
+    {
+      "id": "wolverine",
+      "name": "Wolverine",
+      "roles": [
+        "Duelist"
+      ]
+    },
+    {
+      "id": "adam-warlock",
+      "name": "Adam Warlock",
+      "roles": [
+        "Strategist"
+      ]
+    },
+    {
+      "id": "cloak-and-dagger",
+      "name": "Cloak & Dagger",
+      "roles": [
+        "Strategist"
+      ]
+    },
+    {
+      "id": "gambit",
+      "name": "Gambit",
+      "roles": [
+        "Strategist"
+      ]
+    },
+    {
+      "id": "invisible-woman",
+      "name": "Invisible Woman",
+      "roles": [
+        "Strategist"
+      ]
+    },
+    {
+      "id": "jeff-the-land-shark",
+      "name": "Jeff the Land Shark",
+      "roles": [
+        "Strategist"
+      ]
+    },
+    {
+      "id": "jubilee",
+      "name": "Jubilee",
+      "roles": [
+        "Strategist"
+      ]
+    },
+    {
+      "id": "loki",
+      "name": "Loki",
+      "roles": [
+        "Strategist"
+      ]
+    },
+    {
+      "id": "luna-snow",
+      "name": "Luna Snow",
+      "roles": [
+        "Strategist"
+      ]
+    },
+    {
+      "id": "mantis",
+      "name": "Mantis",
+      "roles": [
+        "Strategist"
+      ]
+    },
+    {
+      "id": "nightcrawler",
+      "name": "Nightcrawler",
+      "roles": [
+        "Strategist"
+      ]
+    },
+    {
+      "id": "rocket-raccoon",
+      "name": "Rocket Raccoon",
+      "roles": [
+        "Strategist"
+      ]
+    },
+    {
+      "id": "ultron",
+      "name": "Ultron",
+      "roles": [
+        "Strategist"
+      ]
+    },
+    {
+      "id": "white-fox",
+      "name": "White Fox",
+      "roles": [
+        "Strategist"
+      ]
+    },
+    {
+      "id": "deadpool",
+      "name": "Deadpool",
+      "roles": [
+        "Vanguard",
+        "Duelist",
+        "Strategist"
+      ]
+    }
+  ]
+}
