@@ -163,7 +163,7 @@ class MarvelRivalsTab(tk.Frame):
              "Build a six-hero composition, then save and reload your teams.",
              "team_builder", "Build a team"),
             ("Team-Up planner",
-             "Browse all pairings and see which ones your six-hero lineup unlocks.",
+             "Browse all pairings and see which ones your six-hero lineup makes available.",
              "team_ups", "Browse Team-Ups"),
         )):
             tile = self._panel(features, padx=14, pady=12)
@@ -346,8 +346,8 @@ class MarvelRivalsTab(tk.Frame):
         self._teamup_detail_partner.pack(anchor="w", pady=(0, 8))
         self._teamup_detail_note = tk.Label(
             detail,
-            text=("Both heroes must be selected in the same six-hero "
-                  "composition for this pairing to activate."),
+            text=("Selecting both heroes makes this pairing available. "
+                  "Choose the Team-Up loadout in-game to equip it."),
             bg=CARD, fg=TEXT_FAINT, font=("Segoe UI", 8),
             justify="left", wraplength=320)
         self._teamup_detail_note.pack(anchor="w", pady=(8, 0))
@@ -470,7 +470,7 @@ class MarvelRivalsTab(tk.Frame):
             font=("Segoe UI", 8))
         self._team_roles_label.pack(anchor="w", pady=(0, 8))
 
-        section_title(selected, "Active Team-Ups", bg=CARD).pack(anchor="w")
+        section_title(selected, "Available Team-Ups", bg=CARD).pack(anchor="w")
         self._active_teamup_list = tk.Listbox(
             selected, height=4, bg=BG_RAISED, fg=TEXT,
             selectbackground=PURPLE, selectforeground="#FFFFFF",
@@ -565,9 +565,9 @@ class MarvelRivalsTab(tk.Frame):
                   + (f"  ·  Flexible {flexible}" if flexible else ""))
         )
         self._active_teamup_list.delete(0, "end")
-        active_team_ups = marvel.get_active_team_ups(self._team_ids)
+        active_team_ups = marvel.get_available_team_ups(self._team_ids)
         if not active_team_ups:
-            self._active_teamup_list.insert("end", "No active pairings yet.")
+            self._active_teamup_list.insert("end", "No complete pairings yet.")
         else:
             for item in active_team_ups:
                 hero = self._hero_by_id[item["hero_id"]]["name"]
