@@ -12,7 +12,7 @@ This document records the source and limits of the first bundled hero catalog.
 - Cloak & Dagger and Devil Dinosaur are each represented as one selectable hero.
 - Doctor Doom is not included because the snapshot was checked before its announced Season 12 playable release.
 
-The hero catalog stores only hero IDs, display names and roles. The separate Team-Up catalog stores 112 names and the two participating hero IDs for each pairing. It does not redistribute character portraits, logos, lore, ability descriptions or other game artwork.
+The hero catalog stores only hero IDs, display names and roles. The separate Team-Up catalog stores 112 names and the two participating hero IDs for each pairing. The profile catalog adds original high-level summaries and broad kit-focus categories. It does not redistribute character portraits, logos, lore, move descriptions, voice lines or other game artwork.
 
 ## Sources
 
@@ -32,7 +32,7 @@ The official site is the primary reference for hero and Team-Up names. The secon
 4. Do not add announced, datamined or unreleased characters.
 5. Update snapshot, verified_on, source URLs and notes in backend/marvel_heroes.json.
 6. Run python -I tests/smoke_marvel_rivals.py, the existing smoke suites, and the Windows package workflow.
-7. Confirm both bundled catalogs exist in the PyInstaller _internal directory.
+7. Confirm all three bundled catalogs exist in the PyInstaller _internal directory.
 
 ## Team-Up catalog
 
@@ -61,3 +61,15 @@ Never put a shared API key in the executable, source code, default settings, tes
 ## Rights and non-affiliation
 
 Marvel Rivals, Marvel character names and related marks belong to their respective rights holders. Sightware is an independent community utility and is not affiliated with or endorsed by Marvel, NetEase or the game's publishers. This catalog is a minimal informational reference; do not add redistributed game artwork or copied character descriptions without verifying the relevant permissions.
+
+
+## Hero profile catalog
+
+- Snapshot: **Season 11.5**
+- Last checked: **2 January 2027**
+- Coverage: **56 of 56** selectable heroes.
+- Each profile stores an original short summary and broad kit-focus categories such as mobility, protection, recovery, team support and space control.
+- The profile view shows every Team-Up pairing associated with that hero, including pairings where the hero is the required partner.
+- The focus tags are orientation labels, not a move list or instructions. The catalog intentionally omits detailed ability breakdowns and copied game text.
+- Update `backend/marvel_hero_profiles.json` whenever the selectable roster changes, and keep each record keyed to the stable hero ID.
+- The Windows workflow verifies the profile catalog is packaged with all 56 entries.
