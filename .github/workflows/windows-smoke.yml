@@ -81,6 +81,14 @@ jobs:
           if ($teamUps.team_ups.Count -ne 112) {
             throw "Expected 112 bundled Marvel Rivals Team-Ups, found $($teamUps.team_ups.Count)"
           }
+          $heroProfilesPath = Join-Path $bundle "marvel_hero_profiles.json"
+          if (!(Test-Path $heroProfilesPath)) {
+            throw "PyInstaller did not bundle marvel_hero_profiles.json"
+          }
+          $heroProfiles = Get-Content $heroProfilesPath -Raw | ConvertFrom-Json
+          if ($heroProfiles.profiles.Count -ne 56) {
+            throw "Expected 56 bundled Marvel Rivals hero profiles, found $($heroProfiles.profiles.Count)"
+          }
           $entries = Get-Content $gallery -Raw | ConvertFrom-Json
           if ($entries.Count -lt 1) {
             throw "Bundled crosshair gallery is empty"
