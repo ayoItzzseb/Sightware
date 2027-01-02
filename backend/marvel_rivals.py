@@ -168,12 +168,19 @@ def _clean_stored_team(item: Any) -> dict:
         hero_ids = validate_hero_ids(hero_ids)
     except ValueError as exc:
         raise TeamStoreError(f"Saved team '{name}' is invalid: {exc}") from exc
+    if any(ord(char) < 32 for char in name):
+        raise TeamStoreError("Saved team names cannot contain control characters.")
+    try:
+        created_at = int(item.get("created_at") or 0)
+        updated_at = int(item.get("updated_at") or 0)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise TeamStoreError(f"Saved team '{name}' has invalid timestamps.") from exc
     return {
         "id": team_id,
         "name": name,
         "hero_ids": hero_ids,
-        "created_at": int(item.get("created_at") or 0),
-        "updated_at": int(item.get("updated_at") or 0),
+        "created_at": created_at,
+        "updated_at": updated_at,
     }
 
 
@@ -233,6 +240,8 @@ def save_team(name: str, hero_ids: Any, team_id: str | None = None) -> dict:
     clean_name = str(name or "").strip()
     if not clean_name:
         raise ValueError("Enter a name for this team.")
+    if any(ord(char) < 32 for char in clean_name):
+        raise ValueError("Team names cannot contain control characters.")
     if len(clean_name) > _MAX_TEAM_NAME:
         raise ValueError(f"Team names must be {_MAX_TEAM_NAME} characters or fewer.")
     clean_ids = validate_hero_ids(hero_ids)
