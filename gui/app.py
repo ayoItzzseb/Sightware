@@ -29,7 +29,6 @@ from .tabs.sessions_tab import SessionsTab
 from .tabs.inventory_tab import InventoryTab
 from .tabs.display_tab import DisplayTab
 from .tabs.crosshair_tab import CrosshairTab
-from .tabs.marvel_tab import MarvelRivalsTab
 from .dialogs import (SettingsDialog, PrivacyDialog, PlayerProfileDialog,
                      MatchDetailDialog)
 
@@ -618,8 +617,12 @@ class SightwareApp(tk.Tk):
             "inventory": InventoryTab,
             "crosshair": CrosshairTab,
             "display": DisplayTab,
-            "marvel": MarvelRivalsTab,
         }
+        if key == "marvel":
+            # Keep the optional game catalog lazy-loaded so a catalog problem
+            # cannot prevent the existing VALORANT workspace from starting.
+            from .tabs.marvel_tab import MarvelRivalsTab
+            factories["marvel"] = MarvelRivalsTab
         tab = factories[key](self.column, self)
         tab.configure(background=BG)
         self._tab_cache[key] = tab
