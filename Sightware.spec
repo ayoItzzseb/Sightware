@@ -11,7 +11,8 @@ a = Analysis(
     datas=[("VERSION", "."), ("sightware.ico", "."),
            ("assets/sightware-brand-256.png", "assets"),
            ("gui/pro_gallery.json", "gui"),
-           ("backend/marvel_heroes.json", ".")],
+           ("backend/marvel_heroes.json", "."),
+           ("backend/marvel_team_ups.json", ".")],
     hiddenimports=[
         # backend domain modules (flat imports, some inside functions)
         "live_match", "valapi", "sample_match", "sample_data", "history",
