@@ -30,6 +30,8 @@ and match data from `api.riotgames.com`. Public game metadata and artwork are
 downloaded from `valorant-api.com`; optional update checks and source updates
 contact GitHub. The overlay and display tools never access game processes.
 
+- **Marvel Rivals workspace (initial offline integration)** — searchable hero reference and local six-hero team builder. It does not currently connect to player accounts, external statistics APIs or live game events.
+
 ---
 
 ## 🚀 Download and install (Windows 10 / 11)
@@ -112,6 +114,7 @@ on the target PC.
 | **Collection** | Skin collection value (VP + approximate USD), wallet, rarity breakdown, top skins, recent acquisitions. Inventory data is read locally from your client; public item metadata and artwork may be downloaded. |
 | **Crosshair** | Crosshair overlay with cross / circle / dot editor, per-line toggles, outline and alpha, 32×32 pixel-art editor, PNG image crosshairs, preset library with one-click **Simple Sight import**, quickload hotkeys (F1–F4), hide/show hotkey (F10), aim-down-sights mode, optional gamepad bindings, and per-app visibility whitelist. Live preview mirrors the overlay rendering. |
 | **Display** | ChromaDesk integration: per-monitor resolution modes (with Windows' own 15-second apply-or-revert confirmation), NVIDIA Digital Vibrance, whole-desktop saturation via the Magnification API, manual display profiles, and restore-on-exit. |
+| **Marvel Rivals** | Offline hero reference (Season 11.5 roster snapshot) with role search/filtering, hero details, and a local six-hero team builder with saved compositions. Player statistics and match history are not connected in this initial integration. |
 
 Plus: Settings dialog with every switch, queue and match alerts with toasts
 and sounds, dark title bar, window/tab memory, and a two-press **Quit
