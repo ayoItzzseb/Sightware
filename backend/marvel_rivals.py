@@ -134,6 +134,7 @@ def catalog_info() -> dict:
         "role_count": len(_ALLOWED_ROLES),
         "flexible_hero_count": sum(
             1 for hero in _CATALOG["heroes"] if len(hero["roles"]) > 1),
+        "team_up_count": len(_TEAM_UPS),
     }
 
 
@@ -279,3 +280,108 @@ def delete_team(team_id: str) -> bool:
             return False
         _write_teams_unlocked(remaining)
         return True
+
+
+
+_TEAMUP_CATALOG_NAME = "marvel_team_ups.json"
+
+
+def _teamup_catalog_path() -> Path:
+    """Resolve the Team-Up data in source and PyInstaller layouts."""
+    frozen_root = getattr(__import__("sys"), "_MEIPASS", None)
+    if frozen_root:
+        candidate = Path(frozen_root) / _TEAMUP_CATALOG_NAME
+        if candidate.is_file():
+            return candidate
+    return Path(__file__).resolve().with_name(_TEAMUP_CATALOG_NAME)
+
+
+def _load_teamup_catalog() -> list[dict]:
+    path = _teamup_catalog_path()
+    try:
+        with path.open("r", encoding="utf-8") as handle:
+            payload = json.load(handle)
+    except (OSError, json.JSONDecodeError) as exc:
+        raise CatalogError(f"Could not load the bundled Team-Up catalog: {exc}") from exc
+
+    records = payload.get("team_ups") if isinstance(payload, dict) else None
+    if (payload.get("schema_version") != 1 or not isinstance(records, list)
+            or len(records) != 112 or payload.get("count") != len(records)):
+        raise CatalogError("The bundled Team-Up catalog has an unsupported format.")
+
+    clean: list[dict] = []
+    seen_ids: set[str] = set()
+    seen_names: set[str] = set()
+    owned_counts = {hero_id: 0 for hero_id in _HERO_BY_ID}
+    for item in records:
+        if not isinstance(item, dict):
+            raise CatalogError("The Team-Up catalog contains an invalid entry.")
+        teamup_id = str(item.get("id") or "").strip()
+        name = str(item.get("name") or "").strip()
+        hero_id = str(item.get("hero_id") or "").strip()
+        partner_id = str(item.get("partner_id") or "").strip()
+        if (not teamup_id or not name or teamup_id in seen_ids
+                or name.casefold() in seen_names
+                or hero_id not in _HERO_BY_ID
+                or partner_id not in _HERO_BY_ID
+                or hero_id == partner_id):
+            raise CatalogError("The Team-Up catalog contains an invalid or duplicate pairing.")
+        seen_ids.add(teamup_id)
+        seen_names.add(name.casefold())
+        owned_counts[hero_id] += 1
+        clean.append({
+            "id": teamup_id,
+            "name": name,
+            "hero_id": hero_id,
+            "partner_id": partner_id,
+        })
+
+    if any(count != 2 for count in owned_counts.values()):
+        raise CatalogError("Every hero must have exactly two Team-Up entries.")
+    clean.sort(key=lambda item: item["name"].casefold())
+    return clean
+
+
+_TEAM_UPS = _load_teamup_catalog()
+_TEAM_UP_BY_ID = {item["id"]: item for item in _TEAM_UPS}
+
+
+def list_team_ups() -> list[dict]:
+    """Return all Team-Ups as defensive copies."""
+    return [dict(item) for item in _TEAM_UPS]
+
+
+def search_team_ups(query: str = "", hero_id: str = "All") -> list[dict]:
+    """Search Team-Up names or participants, optionally filtering to one hero."""
+    needle = str(query or "").strip().casefold()
+    selected_hero = str(hero_id or "All").strip()
+    if selected_hero != "All" and selected_hero not in _HERO_BY_ID:
+        return []
+    matches = []
+    for item in _TEAM_UPS:
+        hero_name = _HERO_BY_ID[item["hero_id"]]["name"]
+        partner_name = _HERO_BY_ID[item["partner_id"]]["name"]
+        if selected_hero != "All" and selected_hero not in (
+                item["hero_id"], item["partner_id"]):
+            continue
+        if needle and not any(
+                needle in value.casefold()
+                for value in (item["name"], hero_name, partner_name)):
+            continue
+        matches.append(dict(item))
+    return matches
+
+
+def get_active_team_ups(hero_ids: Any) -> list[dict]:
+    """Return Team-Ups whose two required heroes are both in a composition."""
+    if hero_ids is None:
+        return []
+    if not isinstance(hero_ids, (list, tuple)):
+        raise ValueError("A team must contain a list of heroes.")
+    if not hero_ids:
+        return []
+    selected = set(validate_hero_ids(hero_ids))
+    return [
+        dict(item) for item in _TEAM_UPS
+        if item["hero_id"] in selected and item["partner_id"] in selected
+    ]
