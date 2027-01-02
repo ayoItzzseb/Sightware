@@ -304,7 +304,9 @@ def _load_teamup_catalog() -> list[dict]:
     except (OSError, json.JSONDecodeError) as exc:
         raise CatalogError(f"Could not load the bundled Team-Up catalog: {exc}") from exc
 
-    records = payload.get("team_ups") if isinstance(payload, dict) else None
+    if not isinstance(payload, dict):
+        raise CatalogError("The bundled Team-Up catalog has an unsupported format.")
+    records = payload.get("team_ups")
     if (payload.get("schema_version") != 1 or not isinstance(records, list)
             or len(records) != 112 or payload.get("count") != len(records)):
         raise CatalogError("The bundled Team-Up catalog has an unsupported format.")
@@ -372,8 +374,12 @@ def search_team_ups(query: str = "", hero_id: str = "All") -> list[dict]:
     return matches
 
 
-def get_active_team_ups(hero_ids: Any) -> list[dict]:
-    """Return Team-Ups whose two required heroes are both in a composition."""
+def get_available_team_ups(hero_ids: Any) -> list[dict]:
+    """Return Team-Ups made available by including both required heroes.
+
+    This reports eligible pairings, not equipped loadouts. Players still choose
+    which Team-Up loadout to equip in the game.
+    """
     if hero_ids is None:
         return []
     if not isinstance(hero_ids, (list, tuple)):
