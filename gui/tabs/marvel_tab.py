@@ -7,10 +7,10 @@ make external API requests.
 from __future__ import annotations
 
 import tkinter as tk
-from tkinter import messagebox, simpledialog, ttk
+from tkinter import ttk
 
 import marvel_rivals as marvel
-from ..theme import (BG, BG_RAISED, CARD, CARD_HI, LINE, PURPLE, RED,
+from ..theme import (BG, BG_RAISED, CARD, LINE, PURPLE, RED,
                      TEAL, TEXT, TEXT_DIM, TEXT_FAINT)
 from ..widgets import ScrollFrame, StatCard, section_title
 
