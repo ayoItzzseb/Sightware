@@ -62,6 +62,42 @@ def main() -> int:
     check("unknown role filters safely fall back to all heroes",
           len(marvel.search_heroes(role="invalid")) == 56)
 
+    profiles = [marvel.get_hero_profile(hero_id) for hero_id in ids]
+    check("all 56 heroes have a profile",
+          len(profiles) == 56 and all(profile is not None for profile in profiles))
+    check("profile summaries and focus tags are populated",
+          all(20 <= len(profile["summary"]) <= 180
+              and profile["focus_tags"]
+              and all(isinstance(tag, str) and tag for tag in profile["focus_tags"])
+              for profile in profiles))
+    check("profiles retain the hero's authoritative roles",
+          all(profile["roles"] == marvel.get_hero(profile["hero_id"])["roles"]
+              for profile in profiles))
+    check("profile Team-Up options resolve to named partner heroes",
+          all(len(profile["team_ups"]) >= 2
+              and all(item["partner_id"] in ids and item["partner_name"]
+                      for item in profile["team_ups"])
+              for profile in profiles))
+    check("profile catalog count is included in metadata",
+          info["profile_count"] == 56)
+    profile_copy = marvel.get_hero_profile("angela")
+    profile_copy["focus_tags"].append("invalid")
+    profile_copy["team_ups"].clear()
+    check("hero profiles return defensive copies",
+          "invalid" not in marvel.get_hero_profile("angela")["focus_tags"]
+          and len(marvel.get_hero_profile("angela")["team_ups"]) == 3)
+
+    with tempfile.TemporaryDirectory(prefix="sightware-hero-profile-") as folder:
+        malformed = Path(folder) / "malformed.json"
+        malformed.write_text("[]", encoding="utf-8")
+        original_path = marvel._profile_catalog_path
+        marvel._profile_catalog_path = lambda: malformed
+        try:
+            expect_error("non-object hero profile catalog is rejected cleanly",
+                         marvel._load_profile_catalog, marvel.CatalogError)
+        finally:
+            marvel._profile_catalog_path = original_path
+
     team_ups = marvel.list_team_ups()
     team_up_ids = [item["id"] for item in team_ups]
     owned_counts = {hero_id: 0 for hero_id in ids}
