@@ -45,6 +45,9 @@ jobs:
       - name: Run stabilization regression checks
         run: python -I tests/smoke_regressions.py
 
+      - name: Run Marvel Rivals headless checks
+        run: python -I tests/smoke_marvel_rivals.py
+
       - name: Install PyInstaller
         run: python -m pip install pyinstaller
 
