@@ -10,7 +10,8 @@ a = Analysis(
     binaries=[],
     datas=[("VERSION", "."), ("sightware.ico", "."),
            ("assets/sightware-brand-256.png", "assets"),
-           ("gui/pro_gallery.json", "gui")],
+           ("gui/pro_gallery.json", "gui"),
+           ("backend/marvel_heroes.json", ".")],
     hiddenimports=[
         # backend domain modules (flat imports, some inside functions)
         "live_match", "valapi", "sample_match", "sample_data", "history",
@@ -20,7 +21,7 @@ a = Analysis(
         # crosshair overlay (flat backend modules)
         "crosshair_store", "crosshair_render", "crosshair_overlay",
         "crosshair_codes", "career_stats",
-        "crosshair_input",
+        "crosshair_input", "marvel_rivals",
         # chromadesk display engine (flat backend module)
         "display_engine",
         # gui package
@@ -29,7 +30,7 @@ a = Analysis(
         "gui.tabs.live_tab", "gui.tabs.performance_tab",
         "gui.tabs.encounters_tab", "gui.tabs.sessions_tab",
         "gui.tabs.inventory_tab", "gui.tabs.crosshair_tab",
-        "gui.tabs.display_tab",
+        "gui.tabs.display_tab", "gui.tabs.marvel_tab",
     ],
     hookspath=[],
     hooksconfig={},
