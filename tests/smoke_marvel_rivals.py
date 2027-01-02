@@ -62,6 +62,35 @@ def main() -> int:
     check("unknown role filters safely fall back to all heroes",
           len(marvel.search_heroes(role="invalid")) == 56)
 
+    team_ups = marvel.list_team_ups()
+    team_up_ids = [item["id"] for item in team_ups]
+    owned_counts = {hero_id: 0 for hero_id in ids}
+    for item in team_ups:
+        owned_counts[item["hero_id"]] += 1
+    check("Team-Up catalog contains 112 unique pairings",
+          len(team_ups) == 112 and len(team_up_ids) == len(set(team_up_ids)))
+    check("every hero has exactly two listed Team-Ups",
+          all(count == 2 for count in owned_counts.values()))
+    check("Team-Up references resolve to valid and distinct heroes",
+          all(item["hero_id"] in owned_counts
+              and item["partner_id"] in owned_counts
+              and item["hero_id"] != item["partner_id"]
+              for item in team_ups))
+    check("catalog metadata includes Team-Up count",
+          info["team_up_count"] == 112)
+    check("Team-Up search matches the pairing name",
+          [item["name"] for item in marvel.search_team_ups("Asgardians")]
+          == ["Asgardians of the Galaxy"])
+    check("hero filter includes both owned and partner pairings",
+          len(marvel.search_team_ups(hero_id="angela")) == 2)
+    active = marvel.get_active_team_ups(["angela", "star-lord"])
+    check("composition matching activates the correct Team-Up",
+          len(active) == 1 and active[0]["name"] == "Asgardians of the Galaxy")
+    check("a partial pair does not activate a Team-Up",
+          marvel.get_active_team_ups(["angela"]) == [])
+    check("empty composition returns no active Team-Ups",
+          marvel.get_active_team_ups([]) == [])
+
     defensive = marvel.list_heroes()
     defensive[0]["roles"].append("invalid")
     check("catalog results are defensive copies",
