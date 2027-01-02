@@ -1,0 +1,689 @@
+{
+  "schema_version": 1,
+  "snapshot": "Season 11.5",
+  "verified_on": "2027-01-02",
+  "count": 112,
+  "sources": [
+    "https://www.marvelrivals.com/heroes/teamup.html",
+    "https://rivalsdex.com/team-ups"
+  ],
+  "notes": [
+    "Stores Team-Up names and the two participating hero IDs only.",
+    "The hero_id field is the hero receiving the Team-Up ability; partner_id is the required teammate for the enhanced pairing.",
+    "Ability descriptions and game artwork are intentionally not bundled."
+  ],
+  "team_ups": [
+    {
+      "id": "feast-of-fangs",
+      "name": "Feast of Fangs",
+      "hero_id": "dracula",
+      "partner_id": "wolverine"
+    },
+    {
+      "id": "hope-and-soul",
+      "name": "Hope & Soul",
+      "hero_id": "nightcrawler",
+      "partner_id": "magik"
+    },
+    {
+      "id": "vampiric-verses",
+      "name": "Vampiric Verses",
+      "hero_id": "dracula",
+      "partner_id": "doctor-strange"
+    },
+    {
+      "id": "hel-yeah-honey",
+      "name": "Hel-Yeah, Honey",
+      "hero_id": "deadpool",
+      "partner_id": "hela"
+    },
+    {
+      "id": "abyssal-flames",
+      "name": "Abyssal Flames",
+      "hero_id": "venom",
+      "partner_id": "phoenix"
+    },
+    {
+      "id": "allied-agents",
+      "name": "Allied Agents",
+      "hero_id": "black-widow",
+      "partner_id": "hawkeye"
+    },
+    {
+      "id": "ammo-overload",
+      "name": "Ammo Overload",
+      "hero_id": "the-punisher",
+      "partner_id": "rocket-raccoon"
+    },
+    {
+      "id": "asgardians-of-the-galaxy",
+      "name": "Asgardians of the Galaxy",
+      "hero_id": "angela",
+      "partner_id": "star-lord"
+    },
+    {
+      "id": "atlas-bond",
+      "name": "Atlas Bond",
+      "hero_id": "luna-snow",
+      "partner_id": "white-fox"
+    },
+    {
+      "id": "bestial-hunt",
+      "name": "Bestial Hunt",
+      "hero_id": "the-punisher",
+      "partner_id": "daredevil"
+    },
+    {
+      "id": "binding-ties",
+      "name": "Binding Ties",
+      "hero_id": "black-cat",
+      "partner_id": "spider-man"
+    },
+    {
+      "id": "blade-of-khonshu",
+      "name": "Blade of Khonshu",
+      "hero_id": "blade",
+      "partner_id": "moon-knight"
+    },
+    {
+      "id": "blast-slash",
+      "name": "Blast Slash",
+      "hero_id": "wolverine",
+      "partner_id": "cyclops"
+    },
+    {
+      "id": "bleed-for-battle",
+      "name": "Bleed for Battle",
+      "hero_id": "blade",
+      "partner_id": "captain-america"
+    },
+    {
+      "id": "blood-leech",
+      "name": "Blood Leech",
+      "hero_id": "venom",
+      "partner_id": "blade"
+    },
+    {
+      "id": "blood-moon",
+      "name": "Blood Moon",
+      "hero_id": "moon-knight",
+      "partner_id": "elsa-bloodstone"
+    },
+    {
+      "id": "bubble-buddies",
+      "name": "Bubble Buddies",
+      "hero_id": "groot",
+      "partner_id": "jeff-the-land-shark"
+    },
+    {
+      "id": "burning-bullets",
+      "name": "Burning Bullets",
+      "hero_id": "black-widow",
+      "partner_id": "phoenix"
+    },
+    {
+      "id": "chain-of-cyttorak",
+      "name": "Chain of Cyttorak",
+      "hero_id": "magik",
+      "partner_id": "doctor-strange"
+    },
+    {
+      "id": "chaos-collision",
+      "name": "Chaos Collision",
+      "hero_id": "the-hood",
+      "partner_id": "scarlet-witch"
+    },
+    {
+      "id": "chilling-charisma",
+      "name": "Chilling Charisma",
+      "hero_id": "namor",
+      "partner_id": "luna-snow"
+    },
+    {
+      "id": "circle-of-life",
+      "name": "Circle of Life",
+      "hero_id": "phoenix",
+      "partner_id": "hela"
+    },
+    {
+      "id": "clobberin-research-dept",
+      "name": "Clobberin' Research Dept.",
+      "hero_id": "mister-fantastic",
+      "partner_id": "the-thing"
+    },
+    {
+      "id": "comprehensive-defense",
+      "name": "Comprehensive Defense",
+      "hero_id": "daredevil",
+      "partner_id": "iron-fist"
+    },
+    {
+      "id": "cosmic-cyclone",
+      "name": "Cosmic Cyclone",
+      "hero_id": "adam-warlock",
+      "partner_id": "storm"
+    },
+    {
+      "id": "damisa-yao",
+      "name": "Damisa-Yao",
+      "hero_id": "black-panther",
+      "partner_id": "storm"
+    },
+    {
+      "id": "deep-wrath",
+      "name": "Deep Wrath",
+      "hero_id": "hela",
+      "partner_id": "namor"
+    },
+    {
+      "id": "devilish-affair",
+      "name": "Devilish Affair",
+      "hero_id": "daredevil",
+      "partner_id": "black-widow"
+    },
+    {
+      "id": "dimensional-shortcut",
+      "name": "Dimensional Shortcut",
+      "hero_id": "black-panther",
+      "partner_id": "magik"
+    },
+    {
+      "id": "divine-armory",
+      "name": "Divine Armory",
+      "hero_id": "thor",
+      "partner_id": "angela"
+    },
+    {
+      "id": "duality-dance",
+      "name": "Duality Dance",
+      "hero_id": "luna-snow",
+      "partner_id": "adam-warlock"
+    },
+    {
+      "id": "esu-alumnus",
+      "name": "ESU Alumnus",
+      "hero_id": "squirrel-girl",
+      "partner_id": "spider-man"
+    },
+    {
+      "id": "expert-instinct",
+      "name": "Expert Instinct",
+      "hero_id": "winter-soldier",
+      "partner_id": "elsa-bloodstone"
+    },
+    {
+      "id": "explosive-entanglement",
+      "name": "Explosive Entanglement",
+      "hero_id": "rogue",
+      "partner_id": "magneto"
+    },
+    {
+      "id": "fantastic-amplifier",
+      "name": "Fantastic Amplifier",
+      "hero_id": "mister-fantastic",
+      "partner_id": "rocket-raccoon"
+    },
+    {
+      "id": "favorable-odds",
+      "name": "Favorable Odds",
+      "hero_id": "gambit",
+      "partner_id": "magneto"
+    },
+    {
+      "id": "feline-alliance",
+      "name": "Feline Alliance",
+      "hero_id": "black-cat",
+      "partner_id": "black-panther"
+    },
+    {
+      "id": "fiery-sparks",
+      "name": "Fiery Sparks",
+      "hero_id": "human-torch",
+      "partner_id": "jubilee"
+    },
+    {
+      "id": "first-family",
+      "name": "First Family",
+      "hero_id": "invisible-woman",
+      "partner_id": "mister-fantastic"
+    },
+    {
+      "id": "flawless-design",
+      "name": "Flawless Design",
+      "hero_id": "adam-warlock",
+      "partner_id": "ultron"
+    },
+    {
+      "id": "flora-munitions",
+      "name": "Flora Munitions",
+      "hero_id": "star-lord",
+      "partner_id": "groot"
+    },
+    {
+      "id": "frozen-haven",
+      "name": "Frozen Haven",
+      "hero_id": "cloak-and-dagger",
+      "partner_id": "luna-snow"
+    },
+    {
+      "id": "gamma-charge",
+      "name": "Gamma Charge",
+      "hero_id": "iron-man",
+      "partner_id": "hulk"
+    },
+    {
+      "id": "gamma-fastball",
+      "name": "Gamma Fastball",
+      "hero_id": "hulk",
+      "partner_id": "wolverine"
+    },
+    {
+      "id": "gamma-maelstrom",
+      "name": "Gamma Maelstrom",
+      "hero_id": "doctor-strange",
+      "partner_id": "hulk"
+    },
+    {
+      "id": "gamma-monstro",
+      "name": "Gamma Monstro",
+      "hero_id": "namor",
+      "partner_id": "hulk"
+    },
+    {
+      "id": "gods-of-thunder",
+      "name": "Gods of Thunder",
+      "hero_id": "storm",
+      "partner_id": "thor"
+    },
+    {
+      "id": "guardian-of-the-deep",
+      "name": "Guardian of the Deep",
+      "hero_id": "jeff-the-land-shark",
+      "partner_id": "venom"
+    },
+    {
+      "id": "gumbo-chimichangas",
+      "name": "Gumbo Chimichangas",
+      "hero_id": "deadpool",
+      "partner_id": "gambit"
+    },
+    {
+      "id": "hel-tendrils",
+      "name": "Hel Tendrils",
+      "hero_id": "hela",
+      "partner_id": "venom"
+    },
+    {
+      "id": "hellfire-sparks",
+      "name": "Hellfire Sparks",
+      "hero_id": "jubilee",
+      "partner_id": "the-hood"
+    },
+    {
+      "id": "hex-fireworks",
+      "name": "Hex Fireworks",
+      "hero_id": "scarlet-witch",
+      "partner_id": "jubilee"
+    },
+    {
+      "id": "hive-mind",
+      "name": "Hive Mind",
+      "hero_id": "gorr-the-god-butcher",
+      "partner_id": "venom"
+    },
+    {
+      "id": "iced-out-diamond",
+      "name": "Iced Out Diamond",
+      "hero_id": "emma-frost",
+      "partner_id": "luna-snow"
+    },
+    {
+      "id": "iron-and-stone",
+      "name": "Iron & Stone",
+      "hero_id": "iron-fist",
+      "partner_id": "the-thing"
+    },
+    {
+      "id": "jaws-of-fate",
+      "name": "Jaws of Fate",
+      "hero_id": "storm",
+      "partner_id": "jeff-the-land-shark"
+    },
+    {
+      "id": "kinetic-kin",
+      "name": "Kinetic Kin",
+      "hero_id": "cyclops",
+      "partner_id": "gambit"
+    },
+    {
+      "id": "kumiho-palm",
+      "name": "Kumiho Palm",
+      "hero_id": "iron-fist",
+      "partner_id": "white-fox"
+    },
+    {
+      "id": "light-and-dark-darts",
+      "name": "Light & Dark Darts",
+      "hero_id": "psylocke",
+      "partner_id": "cloak-and-dagger"
+    },
+    {
+      "id": "loudmouth-mercs",
+      "name": "Loudmouth Mercs",
+      "hero_id": "elsa-bloodstone",
+      "partner_id": "deadpool"
+    },
+    {
+      "id": "lucky-loan",
+      "name": "Lucky Loan",
+      "hero_id": "white-fox",
+      "partner_id": "black-cat"
+    },
+    {
+      "id": "luminous-moon",
+      "name": "Luminous Moon",
+      "hero_id": "moon-knight",
+      "partner_id": "cloak-and-dagger"
+    },
+    {
+      "id": "magnetic-resonance",
+      "name": "Magnetic Resonance",
+      "hero_id": "magneto",
+      "partner_id": "emma-frost"
+    },
+    {
+      "id": "mammalian-bond",
+      "name": "Mammalian Bond",
+      "hero_id": "rocket-raccoon",
+      "partner_id": "squirrel-girl"
+    },
+    {
+      "id": "mental-projection",
+      "name": "Mental Projection",
+      "hero_id": "psylocke",
+      "partner_id": "emma-frost"
+    },
+    {
+      "id": "metallic-chaos",
+      "name": "Metallic Chaos",
+      "hero_id": "magneto",
+      "partner_id": "scarlet-witch"
+    },
+    {
+      "id": "moonlit-slash",
+      "name": "Moonlit Slash",
+      "hero_id": "hawkeye",
+      "partner_id": "cloak-and-dagger"
+    },
+    {
+      "id": "mr-and-mrs-x",
+      "name": "Mr. & Mrs. X",
+      "hero_id": "rogue",
+      "partner_id": "gambit"
+    },
+    {
+      "id": "mr-pool-s-interdimensional-toy-box",
+      "name": "Mr. Pool's Interdimensional Toy Box",
+      "hero_id": "jeff-the-land-shark",
+      "partner_id": "deadpool"
+    },
+    {
+      "id": "new-moon-s-shadow",
+      "name": "New Moon's Shadow",
+      "hero_id": "the-hood",
+      "partner_id": "moon-knight"
+    },
+    {
+      "id": "oblivion-shroud",
+      "name": "Oblivion Shroud",
+      "hero_id": "cloak-and-dagger",
+      "partner_id": "the-hood"
+    },
+    {
+      "id": "odin-s-unacknowledged",
+      "name": "Odin's Unacknowledged",
+      "hero_id": "angela",
+      "partner_id": "loki"
+    },
+    {
+      "id": "pair-of-threes",
+      "name": "Pair of Threes",
+      "hero_id": "wolverine",
+      "partner_id": "gambit"
+    },
+    {
+      "id": "parker-power-up",
+      "name": "Parker Power-Up",
+      "hero_id": "spider-man",
+      "partner_id": "peni-parker"
+    },
+    {
+      "id": "planet-x-pals",
+      "name": "Planet X Pals",
+      "hero_id": "rocket-raccoon",
+      "partner_id": "groot"
+    },
+    {
+      "id": "prehistoric-trap",
+      "name": "Prehistoric Trap",
+      "hero_id": "elsa-bloodstone",
+      "partner_id": "devil-dinosaur"
+    },
+    {
+      "id": "primal-punishment",
+      "name": "Primal Punishment",
+      "hero_id": "devil-dinosaur",
+      "partner_id": "the-punisher"
+    },
+    {
+      "id": "protective-siblings",
+      "name": "Protective Siblings",
+      "hero_id": "nightcrawler",
+      "partner_id": "rogue"
+    },
+    {
+      "id": "psionic-fox",
+      "name": "Psionic Fox",
+      "hero_id": "white-fox",
+      "partner_id": "psylocke"
+    },
+    {
+      "id": "psionic-vortex",
+      "name": "Psionic Vortex",
+      "hero_id": "doctor-strange",
+      "partner_id": "invisible-woman"
+    },
+    {
+      "id": "ragnarok-rebirth",
+      "name": "Ragnarok Rebirth",
+      "hero_id": "thor",
+      "partner_id": "hela"
+    },
+    {
+      "id": "ragnarok",
+      "name": "Ragnarök",
+      "hero_id": "gorr-the-god-butcher",
+      "partner_id": "hela"
+    },
+    {
+      "id": "rocket-network",
+      "name": "Rocket Network",
+      "hero_id": "peni-parker",
+      "partner_id": "rocket-raccoon"
+    },
+    {
+      "id": "savage-slam",
+      "name": "Savage Slam",
+      "hero_id": "hulk",
+      "partner_id": "captain-america"
+    },
+    {
+      "id": "senbonzakura-strike",
+      "name": "Senbonzakura Strike",
+      "hero_id": "hawkeye",
+      "partner_id": "psylocke"
+    },
+    {
+      "id": "slim-and-red",
+      "name": "Slim and Red",
+      "hero_id": "cyclops",
+      "partner_id": "phoenix"
+    },
+    {
+      "id": "sorcerers-supreme",
+      "name": "Sorcerers Supreme",
+      "hero_id": "scarlet-witch",
+      "partner_id": "doctor-strange"
+    },
+    {
+      "id": "sp-dr-sync",
+      "name": "SP//DR Sync",
+      "hero_id": "ultron",
+      "partner_id": "peni-parker"
+    },
+    {
+      "id": "sparkling-staff",
+      "name": "Sparkling Staff",
+      "hero_id": "gambit",
+      "partner_id": "jubilee"
+    },
+    {
+      "id": "spirit-breaker",
+      "name": "Spirit Breaker",
+      "hero_id": "emma-frost",
+      "partner_id": "mantis"
+    },
+    {
+      "id": "squirrel-missile",
+      "name": "Squirrel Missile",
+      "hero_id": "squirrel-girl",
+      "partner_id": "iron-man"
+    },
+    {
+      "id": "star-blossom",
+      "name": "Star Blossom",
+      "hero_id": "mantis",
+      "partner_id": "star-lord"
+    },
+    {
+      "id": "star-soul",
+      "name": "Star-Soul",
+      "hero_id": "star-lord",
+      "partner_id": "adam-warlock"
+    },
+    {
+      "id": "stark-protocol",
+      "name": "Stark Protocol",
+      "hero_id": "ultron",
+      "partner_id": "iron-man"
+    },
+    {
+      "id": "stars-aligned",
+      "name": "Stars Aligned",
+      "hero_id": "captain-america",
+      "partner_id": "winter-soldier"
+    },
+    {
+      "id": "storming-ignition",
+      "name": "Storming Ignition",
+      "hero_id": "human-torch",
+      "partner_id": "storm"
+    },
+    {
+      "id": "surf-and-turf",
+      "name": "Surf & Turf",
+      "hero_id": "devil-dinosaur",
+      "partner_id": "jeff-the-land-shark"
+    },
+    {
+      "id": "symbiote-bond",
+      "name": "Symbiote Bond",
+      "hero_id": "spider-man",
+      "partner_id": "venom"
+    },
+    {
+      "id": "telekinetic-beatdown",
+      "name": "Telekinetic Beatdown",
+      "hero_id": "phoenix",
+      "partner_id": "rogue"
+    },
+    {
+      "id": "thunder-overdrive",
+      "name": "Thunder Overdrive",
+      "hero_id": "iron-man",
+      "partner_id": "thor"
+    },
+    {
+      "id": "timeless-veterans",
+      "name": "Timeless Veterans",
+      "hero_id": "winter-soldier",
+      "partner_id": "the-punisher"
+    },
+    {
+      "id": "two-in-one",
+      "name": "Two-in-One",
+      "hero_id": "the-thing",
+      "partner_id": "human-torch"
+    },
+    {
+      "id": "unbreakable-forces",
+      "name": "Unbreakable Forces",
+      "hero_id": "the-thing",
+      "partner_id": "invisible-woman"
+    },
+    {
+      "id": "united-siblings",
+      "name": "United Siblings",
+      "hero_id": "invisible-woman",
+      "partner_id": "human-torch"
+    },
+    {
+      "id": "vampiric-kin",
+      "name": "Vampiric Kin",
+      "hero_id": "jubilee",
+      "partner_id": "blade"
+    },
+    {
+      "id": "vibranium-mech",
+      "name": "Vibranium Mech",
+      "hero_id": "peni-parker",
+      "partner_id": "black-panther"
+    },
+    {
+      "id": "vibrant-vitality",
+      "name": "Vibrant Vitality",
+      "hero_id": "loki",
+      "partner_id": "mantis"
+    },
+    {
+      "id": "villain-s-illusion",
+      "name": "Villain's Illusion",
+      "hero_id": "loki",
+      "partner_id": "hela"
+    },
+    {
+      "id": "vitality-pact",
+      "name": "Vitality Pact",
+      "hero_id": "mantis",
+      "partner_id": "adam-warlock"
+    },
+    {
+      "id": "void-pentagram",
+      "name": "Void Pentagram",
+      "hero_id": "magik",
+      "partner_id": "the-hood"
+    },
+    {
+      "id": "voltaic-union",
+      "name": "Voltaic Union",
+      "hero_id": "captain-america",
+      "partner_id": "thor"
+    },
+    {
+      "id": "wild-wall",
+      "name": "Wild Wall",
+      "hero_id": "groot",
+      "partner_id": "mantis"
+    }
+  ]
+}
