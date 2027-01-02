@@ -1348,11 +1348,26 @@ class ScrollFrame(tk.Frame):
         self.inner.bind("<Configure>", self._on_inner_configure)
         self.canvas.bind("<Configure>", self._on_canvas_configure)
 
-        # One global route per scroll frame covers its descendants. Child
-        # widgets that scroll themselves return "break" to prevent the page
-        # and a nested table from moving in response to the same wheel event.
+        # One global route per scroll frame covers its descendants. Keep
+        # binding IDs so destroyed dialogs can remove their own root bindings.
+        self._wheel_bindings = []
         for sequence in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
-            self.canvas.bind_all(sequence, self._on_wheel, add="+")
+            funcid = self.canvas.bind_all(sequence, self._on_wheel, add="+")
+            if funcid:
+                self._wheel_bindings.append((sequence, funcid))
+        self.bind("<Destroy>", self._on_destroy, add="+")
+
+    def _on_destroy(self, evt) -> None:
+        """Remove only this frame's global handlers when its widget is destroyed."""
+        if evt.widget is not self:
+            return
+        try:
+            root = self._root()
+            for sequence, funcid in self._wheel_bindings:
+                root._unbind(("bind", "all", sequence), funcid)
+        except Exception:
+            pass
+        self._wheel_bindings.clear()
 
     def _on_inner_configure(self, _e) -> None:
         self.canvas.configure(scrollregion=self.canvas.bbox("all"))
@@ -1363,6 +1378,9 @@ class ScrollFrame(tk.Frame):
     def _on_wheel(self, evt):
         """Scroll only when the pointer is inside this frame and it can move."""
         try:
+            # Hidden cached tabs are still alive, but must never scroll.
+            if not self.winfo_ismapped():
+                return None
             px, py = self.winfo_pointerx(), self.winfo_pointery()
             wx, wy = self.winfo_rootx(), self.winfo_rooty()
             ww, wh = self.winfo_width(), self.winfo_height()
