@@ -12,7 +12,7 @@ This document records the source and limits of the first bundled hero catalog.
 - Cloak & Dagger and Devil Dinosaur are each represented as one selectable hero.
 - Doctor Doom is not included because the snapshot was checked before its announced Season 12 playable release.
 
-The catalog stores only hero IDs, display names and roles. It does not redistribute character portraits, logos, lore, ability text or other game artwork.
+The hero catalog stores only hero IDs, display names and roles. The separate Team-Up catalog stores 112 names and the two participating hero IDs for each pairing. It does not redistribute character portraits, logos, lore, ability descriptions or other game artwork.
 
 ## Sources
 
@@ -20,8 +20,9 @@ The catalog stores only hero IDs, display names and roles. It does not redistrib
 2. Official team-up reference: https://www.marvelrivals.com/heroes/teamup.html
 3. Season 11.5 roster cross-check, updated 24 December 2026: https://www.exitlag.com/blog/marvel-rivals-all-characters/
 4. Current hero-roster cross-check: https://www.counterwatch.gg/stats/marvel-rivals/heroes
+5. Season 11.5 Team-Up name and partner cross-check: https://rivalsdex.com/team-ups
 
-The official site is the primary reference for the game's hero pages and role presentation. The secondary roster guide was used to cross-check the 56-hero Season 11.5 list and role counts. The catalog should be checked against the official site and latest patch notes before each roster update.
+The official site is the primary reference for hero and Team-Up names. The secondary roster guide was used to cross-check the 56-hero Season 11.5 list and role counts. The Team-Up partner mapping was cross-checked against the Season 11.5 Team-Up reference. Pairings are game data and may change with patches; re-check the official site and latest patch notes before updates.
 
 ## Updating the catalog
 
@@ -31,7 +32,17 @@ The official site is the primary reference for the game's hero pages and role pr
 4. Do not add announced, datamined or unreleased characters.
 5. Update snapshot, verified_on, source URLs and notes in backend/marvel_heroes.json.
 6. Run python -I tests/smoke_marvel_rivals.py, the existing smoke suites, and the Windows package workflow.
-7. Confirm the bundled catalog exists in the PyInstaller _internal directory.
+7. Confirm both bundled catalogs exist in the PyInstaller _internal directory.
+
+## Team-Up catalog
+
+- Snapshot: **Season 11.5**
+- Last checked: **2 January 2027**
+- Team-Up entries: **112** across the 56 selectable heroes.
+- Each entry contains a stable ID, display name, the hero receiving the Team-Up, and the required partner hero.
+- Ability descriptions and images are intentionally excluded. The app only matches the pair against a local six-hero composition.
+- Update `backend/marvel_team_ups.json` together with the hero roster, retaining exactly two Team-Up entries per hero for this season's data model.
+- Run the Marvel smoke tests and verify both JSON catalogs are packaged by the Windows workflow.
 
 ## API and account integration status
 
