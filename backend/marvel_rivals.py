@@ -442,7 +442,8 @@ def _load_profile_catalog() -> list[dict]:
                 or len(summary) < 20 or len(summary) > 180
                 or any(ord(char) < 32 for char in summary)
                 or not isinstance(tags, list) or not tags
-                or any(tag not in _ALLOWED_PROFILE_TAGS for tag in tags)
+                or any(not isinstance(tag, str) or tag not in _ALLOWED_PROFILE_TAGS
+                       for tag in tags)
                 or len(tags) != len(set(tags))):
             raise CatalogError("The hero-profile catalog contains an invalid or duplicate profile.")
         seen.add(hero_id)
