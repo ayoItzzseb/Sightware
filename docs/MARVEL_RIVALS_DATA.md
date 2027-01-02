@@ -40,7 +40,8 @@ The official site is the primary reference for hero and Team-Up names. The secon
 - Last checked: **2 January 2027**
 - Team-Up entries: **112** across the 56 selectable heroes.
 - Each entry contains a stable ID, display name, the hero receiving the Team-Up, and the required partner hero.
-- Ability descriptions and images are intentionally excluded. The app only matches the pair against a local six-hero composition.
+- The planner shows pairings made available by the selected composition. It does not claim that every eligible pairing is equipped or active; the player still selects the loadout in-game.
+- Ability descriptions and images are intentionally excluded.
 - Update `backend/marvel_team_ups.json` together with the hero roster, retaining exactly two Team-Up entries per hero for this season's data model.
 - Run the Marvel smoke tests and verify both JSON catalogs are packaged by the Windows workflow.
 
