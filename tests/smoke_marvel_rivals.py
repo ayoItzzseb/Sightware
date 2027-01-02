@@ -1,0 +1,122 @@
+"""Headless tests for the offline Marvel Rivals integration.
+
+Run with: python -I tests/smoke_marvel_rivals.py
+"""
+from __future__ import annotations
+
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+BACKEND = ROOT / "backend"
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(BACKEND))
+
+_TEMP_DATA = tempfile.TemporaryDirectory(prefix="sightware-marvel-")
+os.environ["VALTIX_DATA_DIR"] = _TEMP_DATA.name
+os.environ["SIGHTWARE_LOG_DIR"] = str(Path(_TEMP_DATA.name) / "logs")
+
+import marvel_rivals as marvel  # noqa: E402
+
+
+def check(name: str, condition: bool) -> None:
+    if not condition:
+        raise AssertionError(name)
+    print(f"[OK] {name}")
+
+
+def expect_error(name: str, fn, error_type) -> None:
+    try:
+        fn()
+    except error_type:
+        print(f"[OK] {name}")
+        return
+    raise AssertionError(name)
+
+
+def main() -> int:
+    heroes = marvel.list_heroes()
+    info = marvel.catalog_info()
+    ids = [hero["id"] for hero in heroes]
+    check("catalog contains 56 unique playable heroes",
+          info["hero_count"] == 56 and len(ids) == len(set(ids)) == 56)
+    check("catalog has the Season 11.5 snapshot metadata",
+          info["snapshot"] == "Season 11.5"
+          and info["verified_on"] == "2027-01-02")
+    check("role-specific roster counts match the snapshot",
+          sum(hero["roles"] == ["Vanguard"] for hero in heroes) == 15
+          and sum(hero["roles"] == ["Duelist"] for hero in heroes) == 27
+          and sum(hero["roles"] == ["Strategist"] for hero in heroes) == 13)
+    check("Deadpool is one flexible hero entry",
+          len([hero for hero in heroes if hero["id"] == "deadpool"]) == 1
+          and marvel.get_hero("deadpool")["roles"]
+          == ["Vanguard", "Duelist", "Strategist"])
+    check("search is case-insensitive",
+          [hero["name"] for hero in marvel.search_heroes("spider")]
+          == ["Spider-Man"])
+    check("role filters include only matching heroes",
+          all("Strategist" in hero["roles"]
+              for hero in marvel.search_heroes(role="Strategist")))
+    check("unknown role filters safely fall back to all heroes",
+          len(marvel.search_heroes(role="invalid")) == 56)
+
+    defensive = marvel.list_heroes()
+    defensive[0]["roles"].append("invalid")
+    check("catalog results are defensive copies",
+          "invalid" not in marvel.get_hero(defensive[0]["id"])["roles"])
+
+    sample = ["adam-warlock", "angela", "black-cat"]
+    saved = marvel.save_team("Practice group", sample)
+    check("team save creates a stable ID and preserves hero order",
+          bool(saved["id"]) and saved["hero_ids"] == sample)
+    listed = marvel.list_teams()
+    check("saved team can be loaded from local storage",
+          len(listed) == 1 and listed[0]["name"] == "Practice group"
+          and listed[0]["hero_ids"] == sample)
+
+    edited_ids = ["adam-warlock", "angela", "black-cat", "deadpool"]
+    updated = marvel.save_team("Updated group", edited_ids, saved["id"])
+    check("saving with an existing ID updates rather than duplicates",
+          updated["id"] == saved["id"] and len(marvel.list_teams()) == 1
+          and marvel.list_teams()[0]["name"] == "Updated group")
+    check("team validation permits six distinct heroes",
+          len(marvel.validate_hero_ids(ids[:6])) == 6)
+    expect_error("empty teams cannot be saved",
+                 lambda: marvel.save_team("Empty", []), ValueError)
+    expect_error("teams cannot contain more than six heroes",
+                 lambda: marvel.validate_hero_ids(ids[:7]), ValueError)
+    expect_error("duplicate heroes are rejected",
+                 lambda: marvel.validate_hero_ids([ids[0], ids[0]]), ValueError)
+    expect_error("unknown hero IDs are rejected",
+                 lambda: marvel.validate_hero_ids(["not-a-real-hero"]), ValueError)
+    expect_error("blank team names are rejected",
+                 lambda: marvel.save_team("   ", sample), ValueError)
+    expect_error("overlong team names are rejected",
+                 lambda: marvel.save_team("x" * 49, sample), ValueError)
+
+    check("team deletion removes only the selected ID",
+          marvel.delete_team(saved["id"]) and marvel.list_teams() == [])
+    check("deleting an unknown ID is a no-op",
+          not marvel.delete_team("missing-id"))
+
+    bad = b"{this is not valid json"
+    marvel._TEAM_PATH.parent.mkdir(parents=True, exist_ok=True)
+    marvel._TEAM_PATH.write_bytes(bad)
+    expect_error("corrupt store is reported and preserved",
+                 marvel.list_teams, marvel.TeamStoreError)
+    expect_error("save refuses to overwrite a corrupt store",
+                 lambda: marvel.save_team("Should not replace", sample),
+                 marvel.TeamStoreError)
+    check("corrupt store bytes remain untouched",
+          marvel._TEAM_PATH.read_bytes() == bad)
+    check("failed writes leave no temporary files",
+          not list(marvel._TEAM_PATH.parent.glob(".marvel-rivals-teams-*.tmp")))
+
+    print("\nAll Marvel Rivals integration checks passed.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
