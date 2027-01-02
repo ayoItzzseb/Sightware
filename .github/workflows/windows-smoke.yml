@@ -65,6 +65,14 @@ jobs:
           if (!(Test-Path $gallery)) {
             throw "PyInstaller did not bundle gui/pro_gallery.json"
           }
+          $marvelCatalog = Join-Path $bundle "marvel_heroes.json"
+          if (!(Test-Path $marvelCatalog)) {
+            throw "PyInstaller did not bundle marvel_heroes.json"
+          }
+          $marvelHeroes = Get-Content $marvelCatalog -Raw | ConvertFrom-Json
+          if ($marvelHeroes.heroes.Count -ne 56) {
+            throw "Expected 56 bundled Marvel Rivals heroes, found $($marvelHeroes.heroes.Count)"
+          }
           $entries = Get-Content $gallery -Raw | ConvertFrom-Json
           if ($entries.Count -lt 1) {
             throw "Bundled crosshair gallery is empty"
