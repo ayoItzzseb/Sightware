@@ -1378,6 +1378,11 @@ class ScrollFrame(tk.Frame):
     def _on_wheel(self, evt):
         """Scroll only when the pointer is inside this frame and it can move."""
         try:
+            # Ignore background windows when a scrollable dialog is open.
+            event_widget = getattr(evt, "widget", None)
+            if (event_widget is not None
+                    and event_widget.winfo_toplevel() != self.winfo_toplevel()):
+                return None
             # Hidden cached tabs are still alive, but must never scroll.
             if not self.winfo_ismapped():
                 return None
