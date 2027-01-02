@@ -252,7 +252,7 @@ class MarvelRivalsTab(tk.Frame):
         teamup_side.pack(side="right", fill="y", padx=(18, 0))
         section_title(teamup_side, "Team-Up options", bg=CARD).pack(anchor="w")
         self._hero_detail_teamups = tk.Listbox(
-            teamup_side, height=2, width=39, bg=BG_RAISED, fg=TEXT,
+            teamup_side, height=4, width=39, bg=BG_RAISED, fg=TEXT,
             selectbackground=PURPLE, selectforeground="#FFFFFF",
             highlightthickness=1, highlightbackground=LINE,
             relief="flat", exportselection=False,
@@ -261,9 +261,13 @@ class MarvelRivalsTab(tk.Frame):
         self._hero_detail_teamups.bind(
             "<Double-Button-1>", lambda _event: self._browse_hero_teamup())
         ttk.Button(
-            teamup_side, text="Open pairing in planner",
+            teamup_side, text="Open selected pairing",
             style="Ghost.TButton", command=self._browse_hero_teamup
         ).pack(anchor="w")
+        ttk.Button(
+            teamup_side, text="Browse all for this hero",
+            style="Ghost.TButton", command=self._browse_all_hero_teamups
+        ).pack(anchor="w", pady=(4, 0))
 
         self._hero_scroll = ScrollFrame(page, bg=BG)
         self._hero_scroll.pack(fill="both", expand=True, padx=18, pady=(0, 12))
@@ -343,6 +347,15 @@ class MarvelRivalsTab(tk.Frame):
         item = self._hero_detail_teamup_rows[selection[0]]
         self._teamup_hero_filter.set("All heroes")
         self._teamup_search.set(item["name"])
+        self.show_page("team_ups")
+        self._render_teamup_list()
+
+    def _browse_all_hero_teamups(self) -> None:
+        profile = getattr(self, "_selected_hero_profile", None)
+        if not profile:
+            return
+        self._teamup_search.set("")
+        self._teamup_hero_filter.set(profile["name"])
         self.show_page("team_ups")
         self._render_teamup_list()
 
