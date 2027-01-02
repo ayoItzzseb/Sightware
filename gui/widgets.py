@@ -19,6 +19,8 @@ import tkinter as tk
 import tkinter.font as tkfont
 from tkinter import ttk
 
+from .scrolling import (canvas_can_scroll, consume_wheel_pixels,
+                      scroll_canvas_pixels, wheel_delta_pixels)
 from .theme import (AMBER, BG, BG_RAISED, BLUE, CARD, CARD_HI,
                    GRAD_RULE, LINE, LINE_SOFT, TEAL_DIM,
                    LOSS, ORANGE, RED, RED_SOFT, TEAL, TEXT, TEXT_DIM,
@@ -264,7 +266,9 @@ class DataTable(tk.Canvas):
         self._images: dict[int, dict[str, tk.PhotoImage]] = {}
         self._vbar: ttk.Scrollbar | None = None
         self._yview_first = 0.0
-        self.configure(yscrollincrement=self._row_h)
+        # Keep the canvas free to move by pixels for smooth wheel input.
+        self.configure(yscrollincrement=0)
+        self._wheel_remainder = 0.0
         self.bind("<Configure>", lambda e: self.redraw())
         self.bind("<Motion>", self._on_motion)
         self.bind("<Leave>", self._on_leave)
@@ -564,11 +568,26 @@ class DataTable(tk.Canvas):
             total = 0.0
         return total > self.winfo_height() + 2
 
-    def _on_wheel(self, evt) -> None:
-        if not self._content_overflows():
-            return  # everything fits — don't hijack the wheel
-        step = -1 if getattr(evt, "delta", 0) > 0 or evt.num == 4 else 1
-        self.yview_scroll(step * 3, "units")
+    def _on_wheel(self, evt):
+        """Scroll this table smoothly, but let its parent scroll at either edge."""
+        pixels = wheel_delta_pixels(
+            getattr(evt, "delta", 0), getattr(evt, "num", None),
+            pixels_per_detent=max(36.0, self._row_h * 1.5))
+        if not pixels:
+            return None
+        whole, remainder = consume_wheel_pixels(self._wheel_remainder, pixels)
+        if whole and scroll_canvas_pixels(self, whole):
+            self._wheel_remainder = remainder
+            self.redraw()
+            return "break"
+        if whole:
+            self._wheel_remainder = 0.0
+            return None
+        if remainder and canvas_can_scroll(self, pixels):
+            self._wheel_remainder = remainder
+            return "break"
+        self._wheel_remainder = 0.0
+        return None
 
 
 # ── RR / rank history chart ────────────────────────────────────
@@ -1312,7 +1331,7 @@ def spinner_label(parent, bg: str = CARD, text: str = "Loading…") -> tk.Label:
 
 
 class ScrollFrame(tk.Frame):
-    """Vertical scrolling container (canvas + inner frame + dark scrollbar)."""
+    """Vertical scrolling container with platform-normalized pixel scrolling."""
 
     def __init__(self, master, bg: str = BG):
         super().__init__(master, bg=bg)
@@ -1323,49 +1342,52 @@ class ScrollFrame(tk.Frame):
         self.inner = tk.Frame(self.canvas, bg=bg)
         self._win = self.canvas.create_window((0, 0), window=self.inner,
                                               anchor="nw")
+        self._wheel_remainder = 0.0
         self.vbar.pack(side="right", fill="y")
         self.canvas.pack(side="left", fill="both", expand=True)
         self.inner.bind("<Configure>", self._on_inner_configure)
         self.canvas.bind("<Configure>", self._on_canvas_configure)
-        # wheel scrolling for the whole subtree
-        self.canvas.bind_all("<MouseWheel>", self._on_wheel, add="+")
-        self.inner.bind("<Enter>", lambda e: self._active(True))
-        self.inner.bind("<Leave>", lambda e: self._active(False))
-        self._bind_wheel_recursive(self.inner)
 
-    def _active(self, on: bool) -> None:
-        self._over = on
+        # One global route per scroll frame covers its descendants. Child
+        # widgets that scroll themselves return "break" to prevent the page
+        # and a nested table from moving in response to the same wheel event.
+        for sequence in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
+            self.canvas.bind_all(sequence, self._on_wheel, add="+")
 
     def _on_inner_configure(self, _e) -> None:
         self.canvas.configure(scrollregion=self.canvas.bbox("all"))
-        self._bind_wheel_recursive(self.inner)
 
     def _on_canvas_configure(self, e) -> None:
         self.canvas.itemconfigure(self._win, width=e.width)
 
-    def _on_wheel(self, evt) -> None:
-        """Scroll when the pointer is inside this ScrollFrame's bounds."""
+    def _on_wheel(self, evt):
+        """Scroll only when the pointer is inside this frame and it can move."""
         try:
             px, py = self.winfo_pointerx(), self.winfo_pointery()
             wx, wy = self.winfo_rootx(), self.winfo_rooty()
             ww, wh = self.winfo_width(), self.winfo_height()
             if not (wx <= px <= wx + ww and wy <= py <= wy + wh):
-                return
-            delta = getattr(evt, "delta", 0)
-            self.canvas.yview_scroll(-3 if delta > 0 else 3, "units")
-        except Exception:
-            pass
+                return None
 
-    def _bind_wheel_recursive(self, widget) -> None:
-        """Force-bind MouseWheel on every descendant so no child class
-        binding can block scrolling. Binds each widget only once — this
-        runs on every inner <Configure>, so re-binding unguarded would
-        stack handlers on every resize."""
-        if not getattr(widget, "_wheel_bound", False):
-            widget.bind("<MouseWheel>", self._on_wheel, add="+")
-            widget._wheel_bound = True
-        for child in widget.winfo_children():
-            self._bind_wheel_recursive(child)
+            pixels = wheel_delta_pixels(
+                getattr(evt, "delta", 0), getattr(evt, "num", None))
+            if not pixels:
+                return None
+            whole, remainder = consume_wheel_pixels(
+                self._wheel_remainder, pixels)
+            if whole and scroll_canvas_pixels(self.canvas, whole):
+                self._wheel_remainder = remainder
+                return "break"
+            if whole:
+                self._wheel_remainder = 0.0
+                return None
+            if remainder and canvas_can_scroll(self.canvas, pixels):
+                self._wheel_remainder = remainder
+                return "break"
+            self._wheel_remainder = 0.0
+            return None
+        except Exception:
+            return None
 
 
 class BusyDots:
