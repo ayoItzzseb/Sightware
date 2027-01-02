@@ -45,6 +45,9 @@ jobs:
       - name: Run stabilization regression checks
         run: python -I tests/smoke_regressions.py
 
+      - name: Run Marvel Rivals headless checks
+        run: python -I tests/smoke_marvel_rivals.py
+
       - name: Install PyInstaller
         run: python -m pip install pyinstaller
 
@@ -61,6 +64,30 @@ jobs:
           $gallery = Join-Path $bundle "gui/pro_gallery.json"
           if (!(Test-Path $gallery)) {
             throw "PyInstaller did not bundle gui/pro_gallery.json"
+          }
+          $marvelCatalog = Join-Path $bundle "marvel_heroes.json"
+          if (!(Test-Path $marvelCatalog)) {
+            throw "PyInstaller did not bundle marvel_heroes.json"
+          }
+          $marvelHeroes = Get-Content $marvelCatalog -Raw | ConvertFrom-Json
+          if ($marvelHeroes.heroes.Count -ne 56) {
+            throw "Expected 56 bundled Marvel Rivals heroes, found $($marvelHeroes.heroes.Count)"
+          }
+          $teamUpCatalog = Join-Path $bundle "marvel_team_ups.json"
+          if (!(Test-Path $teamUpCatalog)) {
+            throw "PyInstaller did not bundle marvel_team_ups.json"
+          }
+          $teamUps = Get-Content $teamUpCatalog -Raw | ConvertFrom-Json
+          if ($teamUps.team_ups.Count -ne 112) {
+            throw "Expected 112 bundled Marvel Rivals Team-Ups, found $($teamUps.team_ups.Count)"
+          }
+          $heroProfilesPath = Join-Path $bundle "marvel_hero_profiles.json"
+          if (!(Test-Path $heroProfilesPath)) {
+            throw "PyInstaller did not bundle marvel_hero_profiles.json"
+          }
+          $heroProfiles = Get-Content $heroProfilesPath -Raw | ConvertFrom-Json
+          if ($heroProfiles.profiles.Count -ne 56) {
+            throw "Expected 56 bundled Marvel Rivals hero profiles, found $($heroProfiles.profiles.Count)"
           }
           $entries = Get-Content $gallery -Raw | ConvertFrom-Json
           if ($entries.Count -lt 1) {

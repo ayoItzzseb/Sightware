@@ -51,10 +51,12 @@ NAV = [("live", "Live Board", "◉"),
        ("sessions", "Sessions", "◷"),
        ("inventory", "Collection", "❖"),
        ("crosshair", "Crosshair", "✛"),
-       ("display", "Display", "❂")]
+       ("display", "Display", "❂"),
+       ("marvel", "Marvel Rivals", "✦")]
 
 NAV_SECTIONS = [
     ("MAIN", ["live", "performance", "encounters", "sessions"]),
+    ("GAMES", ["marvel"]),
     ("TOOLS", ["inventory", "crosshair", "display"]),
 ]
 NAV_ICONS = {k: i for k, _l, i in NAV}
@@ -122,7 +124,9 @@ class SightwareApp(tk.Tk):
         self.after(500, self._start_crosshair_engine)
         self.after(2500, self._startup_update_check)
         self.protocol("WM_DELETE_WINDOW", self._on_close)
-        self.bind("<F5>", lambda e: self.force_refresh())
+        self.bind("<F5>", lambda e: (
+            "break" if getattr(self, "_active", None) == "marvel"
+            else self.force_refresh()))
         self.bind("<Control-k>", lambda e: (self._command_palette(), "break")[1])
         self.start_poll()
         self._queue_monitor.start()
@@ -593,8 +597,10 @@ class SightwareApp(tk.Tk):
 
         btns = tk.Frame(header, bg=BG)
         btns.pack(side="right", padx=(0, 16))
-        ttk.Button(btns, text="⟳ Refresh", style="Ghost.TButton",
-                   command=self.force_refresh).pack(side="left", padx=3)
+        self.refresh_btn = ttk.Button(
+            btns, text="⟳ Refresh", style="Ghost.TButton",
+            command=self.force_refresh)
+        self.refresh_btn.pack(side="left", padx=3)
         ttk.Button(btns, text="⚙  Settings", style="Ghost.TButton",
                    command=self.open_settings).pack(side="left", padx=3)
         AccentRule(self._main, colors=[LINE_SOFT, RED, LINE_SOFT],
@@ -612,6 +618,11 @@ class SightwareApp(tk.Tk):
             "crosshair": CrosshairTab,
             "display": DisplayTab,
         }
+        if key == "marvel":
+            # Keep the optional game catalog lazy-loaded so a catalog problem
+            # cannot prevent the existing VALORANT workspace from starting.
+            from .tabs.marvel_tab import MarvelRivalsTab
+            factories["marvel"] = MarvelRivalsTab
         tab = factories[key](self.column, self)
         tab.configure(background=BG)
         self._tab_cache[key] = tab
@@ -622,6 +633,19 @@ class SightwareApp(tk.Tk):
         self._refresh_nav_states()
         if getattr(self, "page_title", None) and self.page_title.winfo_exists():
             self.page_title.configure(text=NAV_LABELS.get(key, key))
+        # Marvel Rivals is an offline reference workspace in this stage. Hide
+        # Valorant's global source/status pills and disable its refresh action
+        # while that workspace is active, avoiding a misleading cross-game UI.
+        if key == "marvel":
+            self.source_pill.pack_forget()
+            self.state_pill.pack_forget()
+            self.refresh_btn.configure(state="disabled")
+        else:
+            if not self.source_pill.winfo_manager():
+                self.source_pill.pack(side="left", padx=(6, 4))
+            if not self.state_pill.winfo_manager():
+                self.state_pill.pack(side="left", padx=2)
+            self.refresh_btn.configure(state="normal")
         for k, frame in list(self._tabs.items()):
             if k != key:
                 frame.pack_forget()
