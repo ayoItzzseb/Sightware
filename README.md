@@ -114,7 +114,7 @@ on the target PC.
 | **Collection** | Skin collection value (VP + approximate USD), wallet, rarity breakdown, top skins, recent acquisitions. Inventory data is read locally from your client; public item metadata and artwork may be downloaded. |
 | **Crosshair** | Crosshair overlay with cross / circle / dot editor, per-line toggles, outline and alpha, 32×32 pixel-art editor, PNG image crosshairs, preset library with one-click **Simple Sight import**, quickload hotkeys (F1–F4), hide/show hotkey (F10), aim-down-sights mode, optional gamepad bindings, and per-app visibility whitelist. Live preview mirrors the overlay rendering. |
 | **Display** | ChromaDesk integration: per-monitor resolution modes (with Windows' own 15-second apply-or-revert confirmation), NVIDIA Digital Vibrance, whole-desktop saturation via the Magnification API, manual display profiles, and restore-on-exit. |
-| **Marvel Rivals** | Offline Season 11.5 reference for 56 heroes and 112 Team-Up pairings, with role/search filters, a Team-Up browser, available-pair detection in the six-hero team builder, and saved local compositions. Player statistics and match history are not connected. |
+| **Marvel Rivals** | Offline Season 11.5 reference for 56 heroes and 112 Team-Up pairings, with role/search filters, a Team-Up browser, available-pair detection in the six-hero team builder, and saved local compositions. Pairings are eligible options, not automatically equipped loadouts. Player statistics and match history are not connected. |
 
 Plus: Settings dialog with every switch, queue and match alerts with toasts
 and sounds, dark title bar, window/tab memory, and a two-press **Quit
