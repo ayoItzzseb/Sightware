@@ -49,6 +49,7 @@ class MarvelRivalsTab(tk.Frame):
         self._pages: dict[str, tk.Frame] = {}
         self._build_overview()
         self._build_heroes()
+        self._build_team_ups()
         self._build_team_builder()
         self.show_page("overview")
 
@@ -74,6 +75,7 @@ class MarvelRivalsTab(tk.Frame):
         for key, label in (
             ("overview", "Overview"),
             ("heroes", "Heroes"),
+            ("team_ups", "Team-Ups"),
             ("team_builder", "Team Builder"),
         ):
             button = ttk.Button(
@@ -143,7 +145,7 @@ class MarvelRivalsTab(tk.Frame):
         stats.pack(fill="x", padx=18, pady=(0, 10))
         for title, value, sub in (
             ("Heroes", str(summary["hero_count"]), summary["snapshot"]),
-            ("Roles", str(summary["role_count"]), "Vanguard · Duelist · Strategist"),
+            ("Team-Ups", str(summary["team_up_count"]), "Season 11.5 pairings"),
             ("Team size", "6", "Saved locally on this PC"),
         ):
             item = StatCard(stats, title, value, sub, bg=CARD)
@@ -160,10 +162,13 @@ class MarvelRivalsTab(tk.Frame):
             ("Team builder",
              "Build a six-hero composition, then save and reload your teams.",
              "team_builder", "Build a team"),
+            ("Team-Up planner",
+             "Browse all pairings and see which ones your six-hero lineup unlocks.",
+             "team_ups", "Browse Team-Ups"),
         )):
             tile = self._panel(features, padx=14, pady=12)
             tile.grid(row=0, column=column, sticky="nsew",
-                      padx=(0, 8 if column == 0 else 0))
+                      padx=(0, 8 if column < 2 else 0))
             tk.Label(tile, text=title, bg=CARD, fg=TEXT,
                      font=("Segoe UI", 11, "bold")).pack(anchor="w")
             tk.Label(tile, text=description, bg=CARD, fg=TEXT_DIM,
@@ -172,8 +177,8 @@ class MarvelRivalsTab(tk.Frame):
             ttk.Button(tile, text=button_label, style="Accent.TButton",
                        command=lambda target=page_key: self.show_page(target)
                        ).pack(anchor="w")
-        features.grid_columnconfigure(0, weight=1)
-        features.grid_columnconfigure(1, weight=1)
+        for column in range(3):
+            features.grid_columnconfigure(column, weight=1)
 
         section_title(body, "Not connected in this phase", bg=BG).pack(
             anchor="w", padx=20, pady=(18, 5))
@@ -277,6 +282,120 @@ class MarvelRivalsTab(tk.Frame):
             text=text + "Role: " + self._role_text(hero)
         )
 
+
+    def _build_team_ups(self) -> None:
+        page = self._register_page("team_ups")
+        controls = tk.Frame(page, bg=BG)
+        controls.pack(fill="x", padx=18, pady=(8, 8))
+
+        tk.Label(controls, text="SEARCH", bg=BG, fg=TEXT_FAINT,
+                 font=("Segoe UI", 8, "bold")).pack(side="left")
+        self._teamup_search = tk.StringVar()
+        ttk.Entry(controls, textvariable=self._teamup_search, width=30).pack(
+            side="left", padx=(8, 14))
+
+        tk.Label(controls, text="HERO", bg=BG, fg=TEXT_FAINT,
+                 font=("Segoe UI", 8, "bold")).pack(side="left")
+        self._teamup_hero_filter = tk.StringVar(value="All heroes")
+        hero_names = ["All heroes"] + [hero["name"] for hero in self.heroes]
+        hero_filter = ttk.Combobox(
+            controls, textvariable=self._teamup_hero_filter,
+            state="readonly", width=22, values=hero_names)
+        hero_filter.pack(side="left", padx=8)
+
+        self._teamup_count = tk.Label(
+            controls, text="", bg=BG, fg=TEXT_DIM,
+            font=("Segoe UI", 8))
+        self._teamup_count.pack(side="right")
+
+        columns = tk.Frame(page, bg=BG)
+        columns.pack(fill="both", expand=True, padx=18, pady=(0, 12))
+        columns.grid_columnconfigure(0, weight=3)
+        columns.grid_columnconfigure(1, weight=2)
+        columns.grid_rowconfigure(0, weight=1)
+
+        listing = self._panel(columns, padx=10, pady=10)
+        listing.grid(row=0, column=0, sticky="nsew", padx=(0, 7))
+        detail = self._panel(columns, padx=14, pady=12)
+        detail.grid(row=0, column=1, sticky="nsew", padx=(7, 0))
+
+        section_title(listing, "Season 11.5 Team-Ups", bg=CARD).pack(anchor="w")
+        self._teamup_list = tk.Listbox(
+            listing, height=20, bg=BG_RAISED, fg=TEXT,
+            selectbackground=PURPLE, selectforeground="#FFFFFF",
+            highlightthickness=1, highlightbackground=LINE,
+            relief="flat", exportselection=False,
+            font=("Segoe UI", 9))
+        self._teamup_list.pack(fill="both", expand=True, pady=(8, 0))
+        self._teamup_list.bind("<<ListboxSelect>>", self._show_teamup_details)
+
+        section_title(detail, "Pairing details", bg=CARD).pack(anchor="w")
+        self._teamup_detail_title = tk.Label(
+            detail, text="Select a Team-Up", bg=CARD, fg=TEXT,
+            font=("Segoe UI", 13, "bold"), wraplength=320, justify="left")
+        self._teamup_detail_title.pack(anchor="w", pady=(8, 12))
+        self._teamup_detail_hero = tk.Label(
+            detail, text="Hero receiving the Team-Up: —", bg=CARD,
+            fg=TEXT_DIM, font=("Segoe UI", 9), justify="left",
+            wraplength=320)
+        self._teamup_detail_hero.pack(anchor="w", pady=(0, 8))
+        self._teamup_detail_partner = tk.Label(
+            detail, text="Required partner: —", bg=CARD,
+            fg=TEXT_DIM, font=("Segoe UI", 9), justify="left",
+            wraplength=320)
+        self._teamup_detail_partner.pack(anchor="w", pady=(0, 8))
+        self._teamup_detail_note = tk.Label(
+            detail,
+            text=("Both heroes must be selected in the same six-hero "
+                  "composition for this pairing to activate."),
+            bg=CARD, fg=TEXT_FAINT, font=("Segoe UI", 8),
+            justify="left", wraplength=320)
+        self._teamup_detail_note.pack(anchor="w", pady=(8, 0))
+
+        self._teamup_search.trace_add(
+            "write", lambda *_: self._render_teamup_list())
+        hero_filter.bind(
+            "<<ComboboxSelected>>", lambda _event: self._render_teamup_list())
+        self._render_teamup_list()
+
+    def _render_teamup_list(self) -> None:
+        chosen_name = self._teamup_hero_filter.get()
+        chosen_id = "All"
+        if chosen_name != "All heroes":
+            chosen_id = next(
+                (hero["id"] for hero in self.heroes
+                 if hero["name"] == chosen_name), "")
+        matches = marvel.search_team_ups(self._teamup_search.get(), chosen_id)
+        self._teamup_source_rows = matches
+        self._teamup_list.delete(0, "end")
+        for item in matches:
+            hero = self._hero_by_id[item["hero_id"]]["name"]
+            partner = self._hero_by_id[item["partner_id"]]["name"]
+            self._teamup_list.insert(
+                "end", f"{item['name']}  ·  {hero} + {partner}")
+        self._teamup_count.configure(text=f"{len(matches)} / 112 TEAM-UPS")
+        if matches:
+            self._teamup_list.selection_clear(0, "end")
+            self._teamup_list.selection_set(0)
+            self._show_teamup_details()
+        else:
+            self._teamup_detail_title.configure(text="No matching Team-Ups")
+            self._teamup_detail_hero.configure(text="Hero receiving the Team-Up: —")
+            self._teamup_detail_partner.configure(text="Required partner: —")
+
+    def _show_teamup_details(self, _event=None) -> None:
+        selection = self._teamup_list.curselection()
+        if not selection:
+            return
+        item = self._teamup_source_rows[selection[0]]
+        hero = self._hero_by_id[item["hero_id"]]["name"]
+        partner = self._hero_by_id[item["partner_id"]]["name"]
+        self._teamup_detail_title.configure(text=item["name"])
+        self._teamup_detail_hero.configure(
+            text=f"Hero receiving the Team-Up: {hero}")
+        self._teamup_detail_partner.configure(
+            text=f"Required partner: {partner}")
+
     def _build_team_builder(self) -> None:
         page = self._register_page("team_builder")
         scroll = ScrollFrame(page, bg=BG)
@@ -349,7 +468,16 @@ class MarvelRivalsTab(tk.Frame):
         self._team_roles_label = tk.Label(
             selected, text="Role coverage: —", bg=CARD, fg=TEXT_DIM,
             font=("Segoe UI", 8))
-        self._team_roles_label.pack(anchor="w", pady=(0, 10))
+        self._team_roles_label.pack(anchor="w", pady=(0, 8))
+
+        section_title(selected, "Active Team-Ups", bg=CARD).pack(anchor="w")
+        self._active_teamup_list = tk.Listbox(
+            selected, height=4, bg=BG_RAISED, fg=TEXT,
+            selectbackground=PURPLE, selectforeground="#FFFFFF",
+            highlightthickness=1, highlightbackground=LINE,
+            relief="flat", exportselection=False,
+            font=("Segoe UI", 8))
+        self._active_teamup_list.pack(fill="x", pady=(5, 10))
 
         section_title(selected, "Save composition", bg=CARD).pack(anchor="w")
         self._team_name = tk.StringVar(value="My Team")
@@ -436,6 +564,16 @@ class MarvelRivalsTab(tk.Frame):
                   f"Strategist {counts['Strategist']}"
                   + (f"  ·  Flexible {flexible}" if flexible else ""))
         )
+        self._active_teamup_list.delete(0, "end")
+        active_team_ups = marvel.get_active_team_ups(self._team_ids)
+        if not active_team_ups:
+            self._active_teamup_list.insert("end", "No active pairings yet.")
+        else:
+            for item in active_team_ups:
+                hero = self._hero_by_id[item["hero_id"]]["name"]
+                partner = self._hero_by_id[item["partner_id"]]["name"]
+                self._active_teamup_list.insert(
+                    "end", f"{item['name']}  ·  {hero} + {partner}")
 
     def _refresh_saved_teams(self) -> None:
         try:
