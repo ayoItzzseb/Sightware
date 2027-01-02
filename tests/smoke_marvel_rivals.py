@@ -95,6 +95,19 @@ def main() -> int:
         try:
             expect_error("non-object hero profile catalog is rejected cleanly",
                          marvel._load_profile_catalog, marvel.CatalogError)
+            payload = {
+                "schema_version": 1,
+                "count": len(marvel._HERO_PROFILES),
+                "profiles": [
+                    dict(profile, focus_tags=[[]])
+                    if index == 0 else dict(profile)
+                    for index, profile in enumerate(marvel._HERO_PROFILES)
+                ],
+            }
+            malformed.write_text(
+                __import__("json").dumps(payload), encoding="utf-8")
+            expect_error("nested non-string profile tags are rejected cleanly",
+                         marvel._load_profile_catalog, marvel.CatalogError)
         finally:
             marvel._profile_catalog_path = original_path
 
