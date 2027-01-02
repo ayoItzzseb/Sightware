@@ -225,15 +225,45 @@ class MarvelRivalsTab(tk.Frame):
 
         self._hero_detail = self._panel(page, padx=14, pady=9)
         self._hero_detail.pack(fill="x", padx=18, pady=(0, 8))
+        detail_body = tk.Frame(self._hero_detail, bg=CARD)
+        detail_body.pack(fill="x")
+        detail_text = tk.Frame(detail_body, bg=CARD)
+        detail_text.pack(side="left", fill="both", expand=True)
         self._hero_detail_title = tk.Label(
-            self._hero_detail, text="Select a hero",
+            detail_text, text="Select a hero",
             bg=CARD, fg=TEXT, font=("Segoe UI", 11, "bold"))
         self._hero_detail_title.pack(anchor="w")
         self._hero_detail_roles = tk.Label(
-            self._hero_detail,
-            text="Choose a card below to view its role information.",
+            detail_text, text="Choose a card below to view its role information.",
             bg=CARD, fg=TEXT_DIM, font=("Segoe UI", 9))
         self._hero_detail_roles.pack(anchor="w", pady=(3, 0))
+        self._hero_detail_summary = tk.Label(
+            detail_text, text="Hero overview will appear here.",
+            bg=CARD, fg=TEXT, font=("Segoe UI", 9),
+            justify="left", anchor="w", wraplength=560)
+        self._hero_detail_summary.pack(anchor="w", pady=(7, 4))
+        self._hero_detail_focus = tk.Label(
+            detail_text, text="Kit focus: —",
+            bg=CARD, fg=PURPLE, font=("Segoe UI", 8, "bold"),
+            justify="left", anchor="w", wraplength=560)
+        self._hero_detail_focus.pack(anchor="w")
+
+        teamup_side = tk.Frame(detail_body, bg=CARD)
+        teamup_side.pack(side="right", fill="y", padx=(18, 0))
+        section_title(teamup_side, "Team-Up options", bg=CARD).pack(anchor="w")
+        self._hero_detail_teamups = tk.Listbox(
+            teamup_side, height=2, width=39, bg=BG_RAISED, fg=TEXT,
+            selectbackground=PURPLE, selectforeground="#FFFFFF",
+            highlightthickness=1, highlightbackground=LINE,
+            relief="flat", exportselection=False,
+            font=("Segoe UI", 8))
+        self._hero_detail_teamups.pack(fill="x", pady=(4, 5))
+        self._hero_detail_teamups.bind(
+            "<Double-Button-1>", lambda _event: self._browse_hero_teamup())
+        ttk.Button(
+            teamup_side, text="Open pairing in planner",
+            style="Ghost.TButton", command=self._browse_hero_teamup
+        ).pack(anchor="w")
 
         self._hero_scroll = ScrollFrame(page, bg=BG)
         self._hero_scroll.pack(fill="both", expand=True, padx=18, pady=(0, 12))
@@ -272,16 +302,49 @@ class MarvelRivalsTab(tk.Frame):
             ).pack(anchor="w")
 
     def _show_hero_details(self, hero: dict) -> None:
-        self._hero_detail_title.configure(text=hero["name"])
-        roles = hero["roles"]
-        if len(roles) > 1:
-            text = "Flexible role: Vanguard, Duelist or Strategist. "
-        else:
-            text = _ROLE_HINTS.get(roles[0], "") + ". "
-        self._hero_detail_roles.configure(
-            text=text + "Role: " + self._role_text(hero)
-        )
+        profile = marvel.get_hero_profile(hero["id"])
+        if profile is None:
+            self._hero_detail_title.configure(text=hero["name"])
+            self._hero_detail_roles.configure(text="Profile data is unavailable.")
+            self._hero_detail_summary.configure(text="")
+            self._hero_detail_focus.configure(text="Kit focus: —")
+            self._hero_detail_teamups.delete(0, "end")
+            self._hero_detail_teamups.insert("end", "No profile data.")
+            self._hero_detail_teamup_rows = []
+            return
 
+        self._selected_hero_profile = profile
+        self._hero_detail_title.configure(text=profile["name"])
+        roles = profile["roles"]
+        if len(roles) > 1:
+            role_line = "Flexible role selection across all three roles."
+        else:
+            role_line = _ROLE_HINTS.get(roles[0], "Hero role reference.")
+        self._hero_detail_roles.configure(
+            text=f"{role_line}  ·  Role: {self._role_text(profile)}")
+        self._hero_detail_summary.configure(text=profile["summary"])
+        labels = [tag.replace("-", " ").title() for tag in profile["focus_tags"]]
+        self._hero_detail_focus.configure(text="Kit focus: " + "  ·  ".join(labels))
+
+        self._hero_detail_teamups.delete(0, "end")
+        self._hero_detail_teamup_rows = profile["team_ups"]
+        if not self._hero_detail_teamup_rows:
+            self._hero_detail_teamups.insert("end", "No Team-Up options listed.")
+        else:
+            for item in self._hero_detail_teamup_rows:
+                self._hero_detail_teamups.insert(
+                    "end", f"{item['name']}  ·  with {item['partner_name']}")
+            self._hero_detail_teamups.selection_set(0)
+
+    def _browse_hero_teamup(self) -> None:
+        selection = self._hero_detail_teamups.curselection()
+        if not selection or not getattr(self, "_hero_detail_teamup_rows", None):
+            return
+        item = self._hero_detail_teamup_rows[selection[0]]
+        self._teamup_hero_filter.set("All heroes")
+        self._teamup_search.set(item["name"])
+        self.show_page("team_ups")
+        self._render_teamup_list()
 
     def _build_team_ups(self) -> None:
         page = self._register_page("team_ups")
