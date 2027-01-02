@@ -81,15 +81,30 @@ def main() -> int:
     check("Team-Up search matches the pairing name",
           [item["name"] for item in marvel.search_team_ups("Asgardians")]
           == ["Asgardians of the Galaxy"])
-    check("hero filter includes both owned and partner pairings",
-          len(marvel.search_team_ups(hero_id="angela")) == 2)
-    active = marvel.get_active_team_ups(["angela", "star-lord"])
-    check("composition matching activates the correct Team-Up",
-          len(active) == 1 and active[0]["name"] == "Asgardians of the Galaxy")
-    check("a partial pair does not activate a Team-Up",
-          marvel.get_active_team_ups(["angela"]) == [])
-    check("empty composition returns no active Team-Ups",
-          marvel.get_active_team_ups([]) == [])
+    angela_pairs = marvel.search_team_ups(hero_id="angela")
+    check("hero filter includes owned and partner pairings",
+          len(angela_pairs) == 3
+          and {item["name"] for item in angela_pairs}
+          == {"Asgardians of the Galaxy", "Divine Armory", "Odin's Unacknowledged"})
+    available = marvel.get_available_team_ups(["angela", "star-lord"])
+    check("composition matching lists the correct available Team-Up",
+          len(available) == 1
+          and available[0]["name"] == "Asgardians of the Galaxy")
+    check("a partial pair is not listed as available",
+          marvel.get_available_team_ups(["angela"]) == [])
+    check("empty composition returns no available Team-Ups",
+          marvel.get_available_team_ups([]) == [])
+
+    with tempfile.TemporaryDirectory(prefix="sightware-teamup-catalog-") as folder:
+        malformed = Path(folder) / "malformed.json"
+        malformed.write_text("[]", encoding="utf-8")
+        original_path = marvel._teamup_catalog_path
+        marvel._teamup_catalog_path = lambda: malformed
+        try:
+            expect_error("non-object Team-Up catalog is rejected cleanly",
+                         marvel._load_teamup_catalog, marvel.CatalogError)
+        finally:
+            marvel._teamup_catalog_path = original_path
 
     defensive = marvel.list_heroes()
     defensive[0]["roles"].append("invalid")
